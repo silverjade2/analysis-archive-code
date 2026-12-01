@@ -30,6 +30,7 @@
 - [`accident-label-robot-fleet/`](./accident-label-robot-fleet): [넘어짐 알림 중 무엇이 사고인가: 자율주행 로봇 fleet의 사고 라벨 정제와 재발 기간](https://analysis-archive.vercel.app/analyses/accident-label-robot-fleet) (기기 사고 사전 탐지 2편)
 - [`skill-demand-vs-oss-activity/`](./skill-demand-vs-oss-activity): [찾는 만큼 쓰이지 않는다: 데이터 직무 기술 32개를 사분면에 놓다](https://analysis-archive.vercel.app/analyses/skill-demand-vs-oss-activity)
 - [`job-role-shift-commoncrawl/`](./job-role-shift-commoncrawl): [데이터 직무 공고는 줄었는데 왜 DS는 늘었나: Common Crawl 공고 16만 건으로 본 직함과 업무](https://analysis-archive.vercel.app/analyses/job-role-shift-commoncrawl)
+- [`card-feedback-confirmation-bias/`](./card-feedback-confirmation-bias): ["맞아요"는 무엇을 재는가: 사주 × MBTI 리포트의 카드 피드백을 사람 단위로 검정하다](https://analysis-archive.vercel.app/analyses/card-feedback-confirmation-bias) (가상 데이터가 아니라 실제 피드백)
 
 ### 로그 진단
 
@@ -37,7 +38,7 @@
 - [`voice-llm-freshness/`](./voice-llm-freshness): ["다시 말씀해 주시겠어요", 그리고 아무도 다시 말하지 않았다](https://analysis-archive.vercel.app/analyses/voice-llm-freshness)
 - [`session-wrap-usage-log/`](./session-wrap-usage-log): [무엇을 자동화할 것인가: 쓰면서 느낀 필요를 대화 기록으로 확인한 세션 마감 도구](https://analysis-archive.vercel.app/analyses/session-wrap-usage-log)
 
-### 데이터 파이프라인
+### 데이터 pipeline
 
 - [`personal-warehouse-duckdb/`](./personal-warehouse-duckdb): [개인 데이터 창고: 웨어하우스 설계를 1인 규모로 줄이면 뭐가 남나](https://analysis-archive.vercel.app/analyses/personal-warehouse-duckdb)
 
