@@ -1,0 +1,2 @@
+beta_twist,odds_ratio,or_lo,or_hi,beta_flexible,const,sigma,lr,p_lr,pooled_odds_ratio,reduced_const,reduced_flexible,reduced_sigma
+-2.661,0.07,0.009,0.562,-2.097,5.39,2.076,9.8,0.0017,0.126,3.426,-0.348,1.756

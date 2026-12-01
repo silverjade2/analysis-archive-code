@@ -1,0 +1,73 @@
+layer_key,n,yes,headline
+L10:丁,9,8,가까운 데를 밝히는 불
+L10:丙,9,8,숨김없이 비추는 해
+L10:乙,7,6,감고 올라가는 덩굴
+L10:壬,7,6,멈추지 않는 큰 물
+L10:己,3,3,품어서 기르는 흙
+L10:庚,10,9,끊어내는 쇠
+L10:戊,5,4,자리를 지키는 산
+L10:甲,8,7,곧게 자라는 나무
+L10:癸,6,5,스며드는 물
+L10:辛,12,12,갈아서 빛나는 보석
+L11:관성-elsewhere,7,6,스스로 거는 규칙이 제일 커요
+L11:관성-month,8,8,책임이 일터 한가운데 있어요
+L11:비겁-elsewhere,2,2,자기 힘으로 버티는 기운이 제일 커요
+L11:비겁-month,10,8,겨루는 힘이 일터 한가운데 있어요
+L11:식상-elsewhere,1,1,내보내는 기운이 제일 커요
+L11:식상-month,12,10,표현하는 기운이 일터에 박혀 있어요
+L11:인성-elsewhere,5,3,받아들이는 기운이 제일 커요
+L11:인성-month,8,7,배움과 보살핌이 일터에 있어요
+L11:재성-elsewhere,3,3,현실 감각이 제일 커요
+L11:재성-month,11,10,현실을 굴리는 기운이 일터에 있어요
+L12:관성-none,12,10,바깥에서 거는 규칙이 없어요
+L12:관성-weak,1,1,책임을 거는 기운이 적어요
+L12:비겁-weak,22,17,내 편이 되는 기운이 적어요
+L12:식상-none,5,4,내보내는 통로가 비어 있어요
+L12:식상-weak,7,6,표현하는 기운이 적어요
+L12:인성-none,5,5,받아서 채우는 기운이 비어 있어요
+L12:재성-none,17,16,현실을 쥐는 기운이 비어 있어요
+L12:재성-weak,3,3,현실 감각이 약한 편이에요
+L3:EI:EI-flexible,18,15,어느 쪽으로도 갈 수 있어요
+L3:EI:EI-match-E,10,9,밖으로 향하는 쪽이 조금 더 편해요
+L3:EI:EI-match-I,13,13,안쪽이 조금 더 편한 사람이에요
+L3:EI:EI-strong_match-E,3,3,밖으로 나가는 힘을 타고났어요
+L3:EI:EI-strong_match-I,6,6,안으로 모으는 힘을 타고났어요
+L3:EI:EI-strong_twist-E,1,1,겉은 조용한데 속은 광장이에요
+L3:EI:EI-strong_twist-I,2,2,잘 어울리지만 충전은 혼자 해요
+L3:EI:EI-twist-E,7,7,안으로 접어뒀는데 통로는 밖으로 나 있어요
+L3:EI:EI-twist-I,9,7,밖으로 잘 나가지만 안쪽이 더 두터워요
+L3:JP:JP-flexible,9,9,틀과 변칙을 같이 써요
+L3:JP:JP-match-J,9,9,정리해두면 일이 덜 어긋나요
+L3:JP:JP-match-P,5,5,여지를 남겨두는 쪽이에요
+L3:JP:JP-strong_match-J,2,2,정해진 길로 가는 게 힘이 덜 들어요
+L3:JP:JP-strong_match-P,2,2,길을 정해두지 않는 쪽이 편해요
+L3:JP:JP-strong_twist-P,6,5,촘촘한 계획 아래 변칙이 흐르고 있어요
+L3:JP:JP-twist-J,4,4,즉흥이라고 말하는데 순서가 있어요
+L3:JP:JP-twist-P,2,1,계획을 세우는데 속은 변칙이에요
+L3:SN:SN-flexible,19,19,실물과 그림 사이를 오가요
+L3:SN:SN-match-N,3,2,그림이 먼저 그려지는 쪽이에요
+L3:SN:SN-match-S,5,5,현실 감각이 조금 더 앞서요
+L3:SN:SN-strong_match-N,1,1,먼저 떠오르고 나중에 확인해요
+L3:SN:SN-strong_match-S,5,5,손에 잡히는 것부터 보는 사람이에요
+L3:SN:SN-strong_twist-N,3,3,꼼꼼함은 습관이고 본진은 멀리 있어요
+L3:SN:SN-strong_twist-S,2,0,감이라고 부른 것의 정체는 자료예요
+L3:SN:SN-twist-N,5,3,현실적이라고 말하면서 멀리 보고 있어요
+L3:SN:SN-twist-S,4,3,직관이라고 믿는데 근거를 모으고 있어요
+L3:TF:TF-flexible,11,8,기준과 마음이 같은 무게예요
+L3:TF:TF-match-F,8,8,마음 쪽으로 조금 기울어 있어요
+L3:TF:TF-match-T,6,6,판단 쪽으로 조금 기울어 있어요
+L3:TF:TF-strong_match-F,3,3,사람이 먼저 걸리는 사람이에요
+L3:TF:TF-strong_match-T,2,2,기준부터 세우고 들어가요
+L3:TF:TF-strong_twist-F,1,0,냉정한 말투 아래 온도가 높아요
+L3:TF:TF-strong_twist-T,4,3,다정한 태도 안에 엄격한 기준이 있어요
+L3:TF:TF-twist-F,11,11,논리로 말하는데 온도가 꽤 높아요
+L3:TF:TF-twist-T,4,4,마음이 앞선다고 믿는데 기준이 단단해요
+match:colleague:-1,1,0,
+match:colleague:0,1,1,
+match:colleague:1,1,1,
+match:family:1,4,4,
+match:family:3,2,2,
+match:friend:-1,1,0,
+match:partner:1,2,2,
+match:partner:2,2,2,
+match:partner:3,1,1,

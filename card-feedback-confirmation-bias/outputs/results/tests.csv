@@ -1,0 +1,5 @@
+method,unit,side,p,note
+random intercept LR,사람,양측,0.0017,사람 70명
+사람 안 permutation,사람,단측,0.0051,"종류가 둘 이상인 사람 47명만 섞임, 관측 차이 14.4%p"
+Fisher exact,피드백,양측,0.003,사람 묶음 무시
+sign test,사람,양측,0.125,"일치가 높은 사람 6, 반전이 높은 사람 1, 같은 사람 20"

@@ -1,0 +1,9 @@
+scenario,method,sims,reject_rate
+차이 없음,Fisher exact,1000,0.044
+차이 없음,sign test,1000,0.011
+차이 없음,사람 안 permutation,1000,0.043
+차이 없음,random intercept LR,300,0.073
+차이 있음,Fisher exact,1000,0.785
+차이 있음,sign test,1000,0.293
+차이 있음,사람 안 permutation,1000,0.764
+차이 있음,random intercept LR,300,0.877
