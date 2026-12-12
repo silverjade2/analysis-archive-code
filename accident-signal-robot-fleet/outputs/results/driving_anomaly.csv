@@ -1,0 +1,4 @@
+feature,kind,anchors,anchor_top20,control_top20,ratio,ratio_lo,ratio_hi,anchor_median,control_median
+drive_per_run,이상: 수준,1342,0.2392,0.2,1.196,1.0733,1.3172,6.0,5.6
+drive_per_run_change,이상: 자기 기준 변화,1040,0.1952,0.2001,0.9753,0.852,1.1194,0.9982,1.0
+runs_change,노출: 자기 기준 변화,1047,0.1958,0.2,0.9788,0.8537,1.1205,1.1412,1.1538

@@ -1,0 +1,3 @@
+split,logs,positives,base_rate,events,features
+학습,444970,1203,0.0027,1920,36
+평가,148631,331,0.0022,524,36

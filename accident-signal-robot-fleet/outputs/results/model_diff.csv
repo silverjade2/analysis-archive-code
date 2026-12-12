@@ -1,0 +1,11 @@
+model,compared_to,diff_mean,diff_lo,diff_hi,lo_above_0
+로지스틱 회귀 전체,단일 코드 규칙 (일시 정지),0.0277,0.0126,0.0439,True
+로지스틱 회귀 전체,이력만 (로지스틱 회귀),0.0145,0.0056,0.0307,True
+로지스틱 회귀 전체,로지스틱 회귀 에러 뺀 모델,0.0008,-0.0021,0.0039,False
+로지스틱 회귀 전체,로지스틱 회귀 활동 뺀 모델,0.0053,0.0007,0.0117,True
+로지스틱 회귀 전체,로지스틱 회귀 이력 뺀 모델,0.0218,0.009,0.0388,True
+HistGradientBoosting 전체,단일 코드 규칙 (일시 정지),0.0255,0.0136,0.0435,True
+HistGradientBoosting 전체,이력만 (로지스틱 회귀),0.0123,0.001,0.0298,True
+HistGradientBoosting 전체,HistGradientBoosting 에러 뺀 모델,0.0001,-0.006,0.0051,False
+HistGradientBoosting 전체,HistGradientBoosting 활동 뺀 모델,0.0025,-0.0052,0.0078,False
+HistGradientBoosting 전체,HistGradientBoosting 이력 뺀 모델,0.02,0.0085,0.034,True

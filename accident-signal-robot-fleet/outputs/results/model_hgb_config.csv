@@ -1,0 +1,3 @@
+config,valid_pr_auc,chosen,err_diff_lo,err_diff_hi
+"잎 15개, 잎 최소 200",0.0534,False,0.0011,0.0127
+"깊이 3, 잎 최소 500",0.0631,True,-0.006,0.0051

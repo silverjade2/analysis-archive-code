@@ -1,0 +1,3 @@
+split,rows,positives,base_rate,events,features,rule_code
+학습,248734,4915,0.0198,,42,P1
+평가,81757,1349,0.0165,306.0,42,P1

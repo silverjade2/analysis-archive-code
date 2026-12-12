@@ -1,0 +1,4 @@
+truth,top5_median,test_devices_median,top5_rows,test_rows
+truth_frailty,1.858,0.526,4088,81757
+truth_hard,1.135,1.006,4088,81757
+truth_usage,1.798,1.018,4088,81757
