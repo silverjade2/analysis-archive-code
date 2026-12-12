@@ -16,6 +16,7 @@
 - [`loyal-user-prediction-jobplatform/`](./loyal-user-prediction-jobplatform): [핵심 유저 전환 예측: 저니맵이 가리킨 병목을 모델로 검증하기](https://analysis-archive.vercel.app/analyses/loyal-user-prediction-jobplatform)
 - [`depression-screening-multimodal-mentalhealth/`](./depression-screening-multimodal-mentalhealth): [직장인 번아웃 조기 탐지: 발화로 우울을 분류하는 모델이 실제로 배운 것](https://analysis-archive.vercel.app/analyses/depression-screening-multimodal-mentalhealth)
 - [`churn-prediction-b2b-ats/`](./churn-prediction-b2b-ats): [B2B 고객사 이탈 분류: 타깃을 정의한 열이 feature로 남았을 때](https://analysis-archive.vercel.app/analyses/churn-prediction-b2b-ats)
+- [`accident-signal-robot-fleet/`](./accident-signal-robot-fleet): [사고 전에 에러가 먼저 오는가: 자율주행 로봇 fleet에서 전조가 없다고 말하기까지](https://analysis-archive.vercel.app/analyses/accident-signal-robot-fleet) (기기 사고 사전 탐지 3편)
 
 ### 세그멘테이션
 
