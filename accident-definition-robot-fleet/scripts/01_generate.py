@@ -4,7 +4,7 @@
 - 주행 기록 4종이 로그 대부분. 기본 스케줄 시각 9/12/15/18시에 몰림
 - 사고(전도, 낙하) hazard는 설치 첫 30일 2배, 달력 시간에는 불변
 - 사고 뒤 7일은 재발 hazard가 높음 (같은 원인이 안 풀림)
-- 사용자가 들어 옮기면 SPLIT 전에는 TIP, 뒤에는 LIFT로 찍힘
+- 유저가 들어 옮기면 SPLIT 전에는 TIP, 뒤에는 LIFT로 찍힘
 - 출고 전 검사 로그가 설치일 전에 일부 남음
 """
 
@@ -141,7 +141,7 @@ def gen_accidents(rng, dev):
 
 
 def gen_lifts(rng, grid, dev):
-    """사용자가 들어 옮김. 설치 초기에 잦고, 배포 전에는 전도 코드로 섞여 들어감"""
+    """유저가 들어 옮김. 설치 초기에 잦고, 배포 전에는 전도 코드로 섞여 들어감"""
     g = grid.merge(dev[["serial", "truth_handling"]], on="serial")
     p = LIFT_RATE * g["truth_handling"] * np.where(g["age"] < 30, 2.0, 1.0)
     hit = g[rng.random(len(g)) < p]
