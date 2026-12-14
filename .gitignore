@@ -7,3 +7,4 @@ out/
 work/
 docs/
 CLAUDE.md
+.env*
