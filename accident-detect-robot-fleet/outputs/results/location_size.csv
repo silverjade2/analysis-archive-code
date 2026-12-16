@@ -1,0 +1,4 @@
+type,top_spots,median_alerts,max_alerts,max_days,max_still,top_share
+스테이션 근처,7,4.0,17,9,1.0,0.044
+"스테이션 밖, 여러 날",153,6.0,101,52,0.0,0.956
+"스테이션 밖, 하루",0,1.0,12,1,0.417,0.0

@@ -1,0 +1,5 @@
+model,pr_auc,p_top10,diff_lo,diff_hi,diff10_lo,diff10_hi,passes
+시각대 + 요일 (비교 기준),0.3085,0.344,0.0,0.0,0.0,0.0,False
+로지스틱 회귀 (전체 feature),0.3261,0.3569,0.006,0.0285,-0.0108,0.0356,False
+HistGradientBoosting (전체 feature),0.3102,0.3437,-0.0142,0.0178,-0.0242,0.0219,False
+"HistGradientBoosting (시각대, 요일 뺌)",0.105,0.1092,-0.23,-0.1778,-0.2683,-0.1981,False
