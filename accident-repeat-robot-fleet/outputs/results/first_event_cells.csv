@@ -1,0 +1,5 @@
+type,early,first_events,recur_rate
+A,0,143,0.3636
+A,1,93,0.5484
+B,0,238,0.3866
+B,1,226,0.5885

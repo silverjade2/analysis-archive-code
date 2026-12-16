@@ -1,0 +1,3 @@
+group,devices,past_rate,thresholds,carpet,eval_rate,top_n,no_history_in_model_top
+모델에만 든 기기,56,16.623,2.7,0.768,5.391,199,0
+규칙에만 든 기기,56,36.189,0.95,0.161,30.799,199,0

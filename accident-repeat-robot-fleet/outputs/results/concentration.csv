@@ -1,0 +1,4 @@
+group,devices,events,consults,consults_linked,device_share,event_share,consult_share,consults_per_event
+반복 기기,178,1594,411,403,0.1858,0.5683,0.4916,0.2578
+그 밖 사건 기기,780,1211,400,391,0.8142,0.4317,0.4785,0.3303
+사건 없는 기기,2042,0,25,0,,0.0,0.0299,
