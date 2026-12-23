@@ -1,6 +1,6 @@
 """넛지 리스트 비교
 
-운영 용도는 주간 리스트 (비동의 유저 상위 10%를 마케팅에). v1, v2의 LightGBM OOF 점수로 각각 만들고
+재현에서는 비동의 유저 상위 10%를 넛지 리스트로 가정. v1, v2의 LightGBM OOF 점수로 각각 만들고
 ground truth 동의 확률(truth_p_consent)로 평가
 """
 
@@ -80,7 +80,7 @@ pd.DataFrame(
     }
 ).round(4).to_csv(RES / "nudge_list_overlap.csv", index=False)
 
-# 실제 넛지 대상은 선호 정보 빈 유저(연봉 기본값 또는 복지 < 5)만 점수 순, k는 위와 같게
+# 대상을 선호 정보 빈 유저(연봉 기본값 또는 복지 < 5)로 좁힌 경우. 점수 순, k는 위와 같게
 pref_empty = ((users["pref_salary_default_yn"] == "Y") | (users["pref_welfare_cnt"] < 5)).values
 neg_pe = neg[pref_empty[neg]]
 lists_pe = {name: neg_pe[np.argsort(-s[neg_pe])[:k]] for name, s in scores.items()}
