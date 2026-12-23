@@ -2,7 +2,7 @@
 
 [B2B 고객사 이탈 분류: 타깃을 정의한 열이 feature로 남았을 때](https://analysis-archive.vercel.app/analyses/churn-prediction-b2b-ats) 재현 코드.
 
-원본은 실제 B2B ATS 고객사 데이터로 했던 이탈 예측. 같은 schema로 가상 고객사 2000사를 만들고, 라벨 기준일을 고정한 설계(v2)와 고정하지 않은 대조군(v1)을 같은 절차로 돌려 비교한다. 평가 기준은 생성기가 넣어 둔 갱신 확률 `truth_renew_p`. 실제 데이터는 없음.
+원본은 실제 B2B ATS 고객사 데이터로 했던 이탈 예측. 당시 첫 리스트에 계약 종료가 한참 남은 회사가 고위험으로 올라와서 확인해 보니 일부 변수가 예측 시점 뒤 데이터로 계산돼 있었고, cutoff 날짜 하나를 고정해 그 이전 데이터만으로 다시 계산했다. 같은 schema로 가상 고객사 2000사를 만들고, 그렇게 기준일을 고정한 설계(v2)와 고정하지 않은 대조군(v1)을 같은 절차로 돌려 비교한다. 평가 기준은 생성기가 넣어 둔 갱신 확률 `truth_renew_p`. 실제 데이터는 없음.
 
 ## 실행
 
@@ -49,7 +49,7 @@ Python 3.12, pandas 2.3, scikit-learn 1.8, LightGBM 4.7, XGBoost 3.4, shap 0.52,
 
 ## 원본과 다른 점
 
-PyCaret setup/compare/tune 대신 sklearn KFold, StratifiedKFold, cross_val_predict. 95/5 split, 10-fold, random_state 786은 원본과 같음. 회귀는 결합 후 전체 회사에서 돌리므로 설계(v2)의 모집단과 다름, 재현의 RF 회귀는 v1 feature로 돌림. 상품 구성(`product_*`)은 원본 최종 feature에 없었는데 v2에는 넣었다. T의 12개월은 기본 계약 주기.
+PyCaret setup/compare/tune 대신 sklearn KFold, StratifiedKFold, cross_val_predict. 95/5 split, 10-fold, random_state 786은 원본과 같음. 회귀는 결합 후 전체 회사에서 돌리므로 설계(v2)의 모집단과 다름, 재현의 RF 회귀는 v1 feature로 돌림. 상품 구성(`product_*`)은 원본 최종 feature에 없었는데 v2에는 넣었다. T의 12개월은 기본 계약 주기. 당시 운용에서는 계약 종료 6개월 전에 미갱신 위험을 점수화했고, 영업이 그 순위로 컨택 순서를 정했다.
 
 ## 알려진 문제
 
