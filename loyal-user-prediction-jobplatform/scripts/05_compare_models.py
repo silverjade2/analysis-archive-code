@@ -1,9 +1,9 @@
 """모델 비교, v1 vs v2. 원본 노트북 pipeline 재현
 
 95/5 split 후 95%에 10-fold stratified CV, LR / RF / XGBoost / LightGBM. seed 786, 123은 원본 값
-  v1_asis   snapshot feature, 노트북 feature 집합 (실제로 했던 것)
+  v1_asis   snapshot feature, 노트북 feature 집합 (로그인 횟수를 빼기 전 구조. 당시에는 중요도 검토 뒤 뺐음)
   v1_pref   + 선호 정보 (있었지만 안 쓴 것)
-  v2_pref   cutoff + 선호 정보 (했어야 하는 것)
+  v2_pref   cutoff + 선호 정보 (타깃 결정 전 이벤트만)
 마지막에 LightGBM으로 5% holdout 평가 + gain importance
 """
 

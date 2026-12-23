@@ -27,7 +27,7 @@ SEASONS = [
 ]
 SEASONS = [(pd.Timestamp(a), pd.Timestamp(b)) for a, b in SEASONS]
 
-# 원본 노트북 feature 32개
+# 원본 노트북 feature 32개. login_counts를 빼기 전 목록
 NOTEBOOK_FEATURES = [
     "gender",
     "marketing_consent_yn",

@@ -2,7 +2,7 @@
 
 [핵심 유저 전환 예측: 저니맵이 가리킨 병목을 모델로 검증하기](https://analysis-archive.vercel.app/analyses/loyal-user-prediction-jobplatform) 재현 코드.
 
-채용 플랫폼에서 추천 동의(핵심 유저 전환)를 예측하던 원본 노트북의 재현. 같은 구조의 가상 유저 38,355명과 이벤트를 만들어 그 절차를 그대로 돌리면 snapshot feature가 oracle AUC 0.716보다 높은 0.944를 내는데, 왜 그런지 cutoff 버전(0.687)과 대조한다. 실제 유저 데이터는 없음.
+채용 플랫폼에서 추천 동의(핵심 유저 전환)를 예측하던 프로젝트의 재현. 당시에는 학습 전에 상관행렬로 상관 높은 변수를 거르고, 학습 뒤 중요도를 검토해 로그인 횟수가 전환 뒤에 늘어나는 변수임을 보고 모델에서 뺐다. 이 코드는 빼기 전 구조(로그인 횟수가 든 snapshot feature)가 왜 문제인지를 가상 데이터로 다시 확인한다. 같은 구조의 가상 유저 38,355명과 이벤트를 만들어 돌리면 그 구조가 oracle AUC 0.716보다 높은 0.944를 내는데, 왜 그런지 cutoff 버전(0.687)과 대조한다. 0.944는 가상 데이터에서 빼기 전 구조가 낸 값이고 당시 최종 모델의 AUC와는 별개. 실제 유저 데이터는 없음.
 
 ## 실행
 
@@ -21,7 +21,7 @@ Python 3.14, numpy 2.5, pandas 3.0, scikit-learn 1.9, LightGBM 4.7, XGBoost 3.4,
 | --- | --- | --- |
 | 01 | 전체 가입 45만 명 (집계표) + 모델링 대상 38355명과 이벤트 생성. 구조 3종 주입 | `data/population.csv`, `users.csv`, `logins.npz`, `events_*.csv` |
 | 02 | 저니맵. 상태 퍼널, 선호 정보 미작성률, 휴면과 시즌 로그인 | `journey_*.csv`, `fig1~3` |
-| 03 | v1 snapshot feature (원본 노트북 구조) | `data/features_v1_snapshot.csv` |
+| 03 | v1 snapshot feature (원본 노트북에서 로그인 횟수를 빼기 전 구조) | `data/features_v1_snapshot.csv` |
 | 04 | v2 cutoff feature (타깃 결정 직전) | `data/features_v2_timecut.csv` |
 | 05 | 95/5 split 후 10-fold CV. LR, RF, XGBoost, LightGBM x v1_asis / v1_pref / v2_pref | `model_comparison.csv`, `importance_*.csv`, `fig4~5` |
 | 06 | 넛지 리스트 (비동의 상위 10%) 두 버전을 ground truth 동의 확률로 평가 | `oof_auc_vs_oracle.csv`, `nudge_list_*.csv`, `fig6` |
@@ -30,7 +30,7 @@ Python 3.14, numpy 2.5, pandas 3.0, scikit-learn 1.9, LightGBM 4.7, XGBoost 3.4,
 | 09 | 그림 7~11 데이터. 동의 전후 로그인, 타임라인 12명, OOF 점수와 ROC, 분위와 사분면. 06과 assert 대조 | `login_around_consent.csv`, `oof_scores.csv`, `leakage_anatomy_summary.csv` 등 |
 | 10 | 09의 CSV만 읽어 그림 7~11 | `outputs/figures/site/fig7~11.webp` |
 
-`common.py`에 snapshot일 2023-06-23, 공채 시즌 4개, 원본 노트북 feature 32개. `features.py`의 `build_features(cutoff)`는 유저별 cutoff일 이하 이벤트만 집계하고 v1, v2가 같이 쓴다. `sitestyle.py`는 voice, wellness 폴더에 같은 파일이 있고 depression 폴더 것은 SEQUENTIAL이 하나 더 있음. 한쪽 고치면 나머지도.
+`common.py`에 snapshot일 2023-06-23, 공채 시즌 4개, 원본 노트북 feature 32개(로그인 횟수를 빼기 전 목록). `features.py`의 `build_features(cutoff)`는 유저별 cutoff일 이하 이벤트만 집계하고 v1, v2가 같이 쓴다. `sitestyle.py`는 voice, wellness 폴더에 같은 파일이 있고 depression 폴더 것은 SEQUENTIAL이 하나 더 있음. 한쪽 고치면 나머지도.
 
 원본의 PyCaret 호출은 scikit-learn StratifiedKFold, cross_validate로 옮김. 95/5 split, random_state 786, 10-fold, 모델 4종과 각 모델의 파라미터(RF 100, XGBoost 200/깊이 6/lr 0.1, LightGBM 200/잎 31)는 원본 노트북 값 그대로. 여기에 선호 정보 2개(`pref_salary_default_yn`, `pref_welfare_cnt`)를 더했다.
 
