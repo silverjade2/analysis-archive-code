@@ -30,7 +30,7 @@ Python 3.14, numpy 2.5, pandas 3.0, scikit-learn 1.9, LightGBM 4.7, XGBoost 3.4,
 | 09 | 그림 7~11 데이터. 동의 전후 로그인, 타임라인 12명, OOF 점수와 ROC, 분위와 사분면. 06과 assert 대조 | `login_around_consent.csv`, `oof_scores.csv`, `leakage_anatomy_summary.csv` 등 |
 | 10 | 09의 CSV만 읽어 그림 7~11 | `outputs/figures/site/fig7~11.webp` |
 
-`common.py`에 snapshot일 2023-06-23, 공채 시즌 4개, 원본 노트북 feature 32개(로그인 횟수를 빼기 전 목록). `features.py`의 `build_features(cutoff)`는 유저별 cutoff일 이하 이벤트만 집계하고 v1, v2가 같이 쓴다. `sitestyle.py`는 voice, wellness 폴더에 같은 파일이 있고 depression 폴더 것은 SEQUENTIAL이 하나 더 있음. 한쪽 고치면 나머지도.
+`common.py`에 snapshot일 2023-06-23, 공채 시즌 4개, 원본 노트북 feature 32개(재현 목록에는 로그인 횟수가 들어 있음). `features.py`의 `build_features(cutoff)`는 유저별 cutoff일 이하 이벤트만 집계하고 v1, v2가 같이 쓴다. `sitestyle.py`는 voice, wellness 폴더에 같은 파일이 있고 depression 폴더 것은 SEQUENTIAL이 하나 더 있음. 한쪽 고치면 나머지도.
 
 원본의 PyCaret 호출은 scikit-learn StratifiedKFold, cross_validate로 옮김. 95/5 split, random_state 786, 10-fold, 모델 4종과 각 모델의 파라미터(RF 100, XGBoost 200/깊이 6/lr 0.1, LightGBM 200/잎 31)는 원본 노트북 값 그대로. 여기에 선호 정보 2개(`pref_salary_default_yn`, `pref_welfare_cnt`)를 더했다.
 
