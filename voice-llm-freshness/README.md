@@ -27,7 +27,7 @@ for s in scripts/[01][0-9]_*.py; do .venv/bin/python "$s"; done
 | 07 | `truth_stale` 대비 proxy recall, precision | `oracle_compare.csv`, `coverage_by_truth_topic.csv` |
 | 08 | 오호출 규칙 하한과 상한, 분모를 바꾼 비율 | `misfire_bounds.csv`, `rates_by_denominator.csv` |
 | 09 | 미매칭 발화 n-gram | `uncovered_ngram.csv` |
-| 10 | 그림 4장. 1~2는 04, 3은 05, 4는 06의 결과 | `outputs/figures/site/` |
+| 10 | 그림 5장. 1~2는 04, 3은 05, 4~5는 06의 결과 | `outputs/figures/site/` |
 
 사전(주제 키워드, 제외 규칙, fallback 문구, 의도 규칙)과 상수는 전부 `common.py`. 02~06, 09는 `truth_` 컬럼을 읽지 않고 07, 08만 대조에 쓴다. `verify.py`가 그 순서와 02의 짝짓기(루프로 다시 계산, 제어 코드나 음성 참조 행이 낀 세션과 응답으로 안 붙은 기기 발화가 있는 세션 위주)를 확인하고, 하나라도 어긋나면 assert로 실패.
 
@@ -37,7 +37,7 @@ for s in scripts/[01][0-9]_*.py; do .venv/bin/python "$s"; done
 
 - 04: 빈 발화 56.2%, 원문 있는 발화의 fallback 26.9%, 무응답 7.9%
 - 05: 재시도율 fallback 직후 0.57%, 정상 직후 1.43%, 무응답 직후 7.30%. fallback 직후가 가장 낮은 순서가 sweep 12개 정의 전부에서 유지
-- 06: 매칭 발화 1.69%. 최신성 신호 발화의 94.7%가 미매칭. 미매칭 한 줄 점수가 1위 주제의 57배
+- 06: 매칭 발화 1.69%. 최신성 신호 발화의 94.7%가 미매칭. 미매칭 한 줄 점수가 1위 주제의 57배 (수요 136배, 최신성 요구율 0.33배, 실패율 1.28배의 곱)
 - 07: 최신성 신호 recall 0.629 / precision 0.351. 불만 표현은 recall 0.035 (precision 0.944는 01이 불만을 낡은 답 뒤에만 만들어서 나오는 값), 재시도는 recall 0.016
 - 08: 빈 발화를 전부 오호출로 볼 때 precision 0.55
 
