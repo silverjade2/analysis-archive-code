@@ -26,7 +26,7 @@ for s in scripts/[0-9]*.py; do .venv/bin/python "$s"; done
 | 07 | 사건이 같은 기기에 다시 나는 몫 | `recurrence_share.csv` |
 | 08 | 분 단위 경보: 사건 직전 30분 출현 비율, 코드 하나를 경보로 쓸 때의 부담, 코드별 적중 비율 규칙과 모델 비교 | `alarm_lift.csv`, `alarm_burden.csv`, `alarm_model.csv`, `alarm_data.csv` |
 | 09 | ground truth 평가 | `eval_*.csv` |
-| 10 | 그림 6장 | `outputs/figures/site/fig1~6` |
+| 10 | 그림 8장. 4b 의 seed 1 ~ 5 점은 11 이 만든 `seed_check.csv` 를 읽음 | `outputs/figures/site/fig1~6`, `fig4b`, `fig5b` |
 | 11 | seed 1 ~ 5 로 01 ~ 09 를 임시 폴더에서 다시 돌려 주요 결과 비교 (data/ 는 건드리지 않음) | `seed_check.csv` |
 
 `truth_*` 열과 `events_truth.csv` 는 09만 읽음.
