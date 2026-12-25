@@ -1,491 +1,413 @@
-"""그림 15장. 값은 outputs/results 의 CSV 에서 읽기만 함"""
+"""그림 12장. 값은 outputs/results 의 CSV 에서 읽음. truth_* 열은 읽지 않음
+
+CSV 에 없어 여기서 집계하는 것
+- fig2 순간 기능의 쓴 날 평균 횟수 (feature_scale.csv 의 starts / device_days)
+- fig10 기기의 날마다 주 패턴인지와 기기당 대상 날 수 (pattern_by_day.csv), 기기 25대씩 뽑아 그림
+- fig13 기기의 날마다 첫 사용 시각 (events.csv.gz, 05 의 personal_hours 와 같은 조건), 기기 60대씩 뽑아 그림
+"""
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import sitestyle as ss
-from common import FEAT, NAME, OCC, RES, SCHEDULE_HOURS
-from matplotlib.colors import LinearSegmentedColormap
+from common import DATA, DAYS, FEAT, NAME, OCC, RES, SEED, relabel_schedule
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap
 
 SEQ = LinearSegmentedColormap.from_list("seq", ["#ffffff", "#8a9aa9", "#2f3e4c"])
-PAT = {1: ss.BLUE, 2: ss.ORANGE, 3: "#B8913A"}
-FNAME = [NAME[f] for f in FEAT]
+SHORT = {"제자리 모드": "제자리", "이동 모드": "이동", "기본 스케줄": "스케줄", "음성 대화": "음성"}
+MIN_DAYS = 5  # 05 와 같음
 
 
 def pat_name():
-    """패턴 번호에 짧은 이름 붙이기 (사용률 표 기준)"""
+    """패턴 번호에 글에서 부르는 이름 붙이기 (사용률 표 기준)"""
     r = pd.read_csv(RES / "pattern_feature_use.csv", index_col=0).drop(index="전체")
     out = {}
     for p, row in r.iterrows():
-        p = int(p)
-        if row["voice"] > 0.9 and row["fixed"] < 0.5:
-            out[p] = f"패턴 {p} 음성 중심"
+        if row["voice"] > 0.9 and row["schedule"] < 0.5:
+            out[int(p)] = "음성 중심 패턴"
         elif row["schedule"] > 0.9:
-            out[p] = f"패턴 {p} 종일 제자리 + 스케줄"
+            out[int(p)] = "종일 패턴"
         else:
-            out[p] = f"패턴 {p} 저녁 제자리 + 이동/호출"
+            out[int(p)] = "저녁 패턴"
     return out
 
 
-def hour_grid(df, feats, pattern=None):
-    d = df if pattern is None else df[df["pattern"] == pattern]
-    g = d.pivot_table(index="feature", columns="hr", values="share", aggfunc="sum")
-    return g.reindex(index=feats, columns=range(24)).fillna(0)
-
-
-def heat(ax, m, vmax_row, labels, title, show_y=True):
-    norm = np.divide(m, vmax_row[:, None], out=np.zeros_like(m), where=vmax_row[:, None] > 0)
-    norm = (
-        norm * np.where(vmax_row < 0.01, 0.3, 1.0)[:, None]
-    )  # 최대 1% 미만 기능은 흐리게 (표본이 작아 진하게 보이는 착시 방지)
-    ax.imshow(norm, aspect="auto", cmap=SEQ, vmin=0, vmax=1)
-    for h in SCHEDULE_HOURS:
-        ax.axvline(h - 0.5, color=ss.ORANGE, lw=0.8, ls=":", alpha=0.8)
-    ax.set_xticks(range(0, 24, 3))
-    ax.set_xlabel("시각")
-    ax.set_yticks(range(len(labels)))
-    ax.set_yticklabels(labels if show_y else [""] * len(labels))
-    ax.set_title(title)
+def heat(ax, m, vmax, labels, hours=True):
+    """기능 x 시각. 기능마다 vmax 로 나눠 칠함. 최대 1% 미만 기능은 표본이 작아 흐리게"""
+    norm = np.divide(m, vmax[:, None], out=np.zeros_like(m), where=vmax[:, None] > 0)
+    norm = norm * np.where(vmax < 0.01, 0.3, 1.0)[:, None]
+    ax.imshow(norm, aspect="auto", cmap=SEQ, vmin=0, vmax=1, extent=(0, 24, len(m), 0))
+    ax.hlines(range(1, len(m)), 0, 24, color="white", lw=2)
+    ax.set_yticks(np.arange(len(m)) + 0.5, labels)
+    ax.set_xticks(range(0, 25, 3), [f"{h}시" for h in range(0, 25, 3)] if hours else [""] * 9)
+    ax.tick_params(length=0)
     for s in ax.spines.values():
-        s.set_visible(False)
+        s.set_color("#d4d4d8")
+        s.set_visible(True)
 
 
-def fig1():
-    s = pd.read_csv(RES / "feature_scale.csv")
-    fig, axes = plt.subplots(1, 3, figsize=(12, 4.2), sharey=True)
-    y = np.arange(len(s))[::-1]
-    for ax, col, lab, fmt in [
-        (axes[0], "device_share", "한 번이라도 쓴 기기 비율", "{:.0%}"),
-        (axes[1], "device_days", "쓴 기기-일 수", "{:,.0f}"),
-        (axes[2], "occ_hours_per_used_day", "쓴 날 평균 점유 시간 (h)", "{:.1f}"),
-    ]:
-        v = s[col].to_numpy()
-        cols = [ss.BLUE if f in OCC else ss.GRAY for f in s["feature"]]
-        ax.barh(y, v, color=cols, height=0.65)
-        for yi, vi, f in zip(y, v, s["feature"]):
-            if col == "occ_hours_per_used_day" and f not in OCC:
-                ax.text(0.1, yi, "순간 기능", va="center", fontsize=8, color=ss.MUTED)
-            else:
-                ax.text(vi, yi, " " + fmt.format(vi), va="center", fontsize=8)
-        ax.set_title(lab)
-        ax.set_xlim(0, v.max() * 1.25)
-        ax.set_xticks([])
-        ax.spines["bottom"].set_visible(False)
-    axes[0].set_yticks(y)
-    axes[0].set_yticklabels(s["name"])
-    fig.legend(
-        [plt.Rectangle((0, 0), 1, 1, color=ss.BLUE), plt.Rectangle((0, 0), 1, 1, color=ss.GRAY)],
-        ["켜 두는 기능 (점유 시간)", "순간 기능 (시작만)"],
-        loc="lower center",
-        ncol=2,
-        bbox_to_anchor=(0.5, -0.04),
+def col_head(ax, x, text):
+    """heatmap 오른쪽 숫자 열의 이름. y축 뜻 (ss.head) 과 같은 높이"""
+    ax.annotate(
+        text,
+        (x, 1),
+        xytext=(0, 6),
+        textcoords="offset points",
+        xycoords=("data", "axes fraction"),
+        ha="right",
+        color=ss.MUTED,
+        fontsize=10,
     )
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
-    ss.save(fig, "fig1_feature_scale")
 
 
 def fig2():
-    hs = pd.read_csv(RES / "overall_hour_share.csv", index_col=0).reindex(FEAT)
-    use = pd.read_csv(RES / "overall_use_rate.csv", index_col=0)["use_rate"].reindex(FEAT)
-    m = hs.to_numpy()
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4), gridspec_kw={"width_ratios": [4.2, 1]}, sharey=True)
-    labels = [f"{NAME[f]} ({m[i].max():.0%})" for i, f in enumerate(FEAT)]
-    heat(axes[0], m, m.max(1), labels, "기능별 시각 사용 비율 (기능마다 따로 칠함, 괄호 = 최대)")
-    ax = axes[1]
-    ax.barh(range(len(FEAT)), use.to_numpy(), color=ss.BLUE, height=0.6)
-    for i, v in enumerate(use.to_numpy()):
-        ax.text(v, i, f" {v:.0%}", va="center", fontsize=8)
-    ax.set_xlim(0, 1.25)
-    ax.set_xticks([])
-    ax.spines["bottom"].set_visible(False)
-    ax.set_title("그날 쓴 기기-일 비율")
-    fig.tight_layout()
+    m = pd.read_csv(RES / "overall_hour_share.csv", index_col=0).reindex(FEAT).to_numpy()
+    use = pd.read_csv(RES / "overall_use_rate.csv", index_col=0)["use_rate"]
+    sc = pd.read_csv(RES / "feature_scale.csv").set_index("feature")
+    fig, ax = plt.subplots(figsize=(ss.W, 3.9))
+    heat(ax, m, m.max(1), [NAME[f] for f in FEAT])
+    ss.head(ax, unit="시각별로 쓴 날의 비율 (기능마다 따로 칠함)")
+    col_head(ax, 27.4, "쓴 날 비율")
+    col_head(ax, 30.9, "쓴 날 평균")
+    for i, f in enumerate(FEAT):
+        r = sc.loc[f]
+        amount = f"{r['occ_hours_per_used_day']:.1f}시간" if f in OCC else f"{r['starts'] / r['device_days']:.1f}회"
+        ax.text(27.4, i + 0.5, "1% 미만" if use[f] < 0.01 else f"{use[f]:.0%}", ha="right", va="center")
+        hot = f == "fixed"
+        ax.text(
+            30.9,
+            i + 0.5,
+            amount,
+            ha="right",
+            va="center",
+            color=ss.RED if hot else ss.DARK,
+            weight="bold" if hot else "normal",
+        )
+    fig.draw_without_rendering()  # 축 밖 숫자 열이 넓어 배치를 한 번 더 맞춤
     ss.save(fig, "fig2_overall_hour")
 
 
 def fig3():
-    v = pd.read_csv(RES / "feature_variance_share.csv")
-    fig, ax = plt.subplots(figsize=(11, 3.2))
-    cols = [ss.BLUE, ss.ORANGE, ss.GRAY, "#B8913A", "#8a9aa9", "#d4d4d8", "#2f3e4c", "#e4e4e7", "#c2410c"]
-    for bi, (col, lab) in enumerate([("norm_share", "정규화 뒤"), ("raw_share", "정규화 전")]):
+    v = pd.read_csv(RES / "feature_variance_share.csv").set_index("feature")
+    top, mid = ["fixed", "voice"], ["patrol", "schedule", "autocall"]
+    fig, ax = plt.subplots(figsize=(ss.W, 2.9))
+    for y, col in [(1, "raw_share"), (0, "norm_share")]:
         left = 0.0
-        for i, r in v.iterrows():
-            ax.barh(bi, r[col], left=left, color=cols[i], edgecolor="white", height=0.62)
-            if r[col] >= 0.07:
-                ax.text(
-                    left + r[col] / 2,
-                    bi,
-                    f"{r['name']}\n{r[col]:.0%}",
-                    ha="center",
-                    va="center",
-                    fontsize=8,
-                    color="white" if cols[i] not in ("#d4d4d8", "#e4e4e7") else ss.DARK,
-                )
-            left += r[col]
-    ax.set_yticks([0, 1])
-    ax.set_yticklabels(["정규화 뒤", "정규화 전"])
+        parts = [(NAME[f], v.loc[f, col], ss.RED, "white") for f in top]
+        parts += [(NAME[f].replace(" 모드", ""), v.loc[f, col], "#d4d4d8", ss.DARK) for f in mid]
+        parts += [("", v[col].sum() - v.loc[top + mid, col].sum(), "#d4d4d8", ss.DARK)]
+        for name, w, c, tc in parts:
+            ax.barh(y, w, left=left, color=c, edgecolor="white", lw=1.5, height=0.5)
+            if w >= 0.1:
+                ax.text(left + w / 2, y, f"{name}\n{w:.0%}", ha="center", va="center", color=tc)
+            left += w
+        two = v.loc[top, col].sum()
+        ax.plot([0.002, 0.002, two - 0.002, two - 0.002], [y + 0.29, y + 0.33, y + 0.33, y + 0.29], color=ss.RED, lw=1)
+        ax.text(two / 2, y + 0.36, f"두 기능 {two:.0%}", ha="center", va="bottom", color=ss.RED, weight="bold")
+        ax.text(1, y + 0.36, f"나머지 일곱 기능 {1 - two:.0%}", ha="right", va="bottom", color=ss.MUTED)
+    ax.set_yticks([0, 1], ["정규화 뒤", "정규화 전"])
+    ax.set_xticks([])
     ax.set_xlim(0, 1)
-    ax.set_xlabel("기기-일 행렬의 분산에서 각 기능이 차지하는 몫")
-    ax.set_title("켜 두는 기능이 거리를 독차지하는가")
-    fig.tight_layout()
+    ax.set_ylim(-0.27, 1.52)
+    ax.tick_params(length=0)
+    ax.spines[["bottom", "left"]].set_visible(False)
     ss.save(fig, "fig3_variance_share")
 
 
 def fig4():
-    sw = pd.read_csv(RES / "k_sweep.csv")
-    raw = pd.read_csv(RES / "k_sweep_raw.csv")
+    sw = pd.read_csv(RES / "k_sweep.csv").set_index("k")
+    raw = pd.read_csv(RES / "k_sweep_raw.csv").set_index("k")
     k = int(pd.read_csv(RES / "k_choice.csv")["k"].iloc[0])
-    fig, axes = plt.subplots(1, 2, figsize=(11, 3.9))
-    ax = axes[0]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(ss.W, 3.1))
     top = sw["silhouette"].max()
-    ax.axhspan(top - 0.03, top, color=ss.LIGHT, label="최대값에서 0.03 안")
-    ax.plot(sw["k"], sw["silhouette"], color=ss.BLUE, marker="o", lw=2, label="정규화 뒤")
-    ax.plot(raw["k"], raw["silhouette"], color=ss.GRAY, marker="o", lw=1.5, ls="--", label="정규화 전")
-    ax.scatter(
-        [k], [sw.set_index("k").loc[k, "silhouette"]], s=140, facecolor="none", edgecolor=ss.ORANGE, lw=2, zorder=5
-    )
-    ax.annotate(
-        f"선택 k={k}",
-        (k, sw.set_index("k").loc[k, "silhouette"]),
-        xytext=(10, -18),
-        textcoords="offset points",
-        color=ss.ORANGE,
-        fontsize=9,
-    )
-    ax.set_xlabel("k")
-    ax.set_ylabel("silhouette")
-    ax.set_ylim(0, max(0.4, raw["silhouette"].max() + 0.05))
-    ax.set_title("silhouette: 모든 k 에서 0.25 아래")
-    ax.legend(loc="upper right")
-    ax = axes[1]
-    ax.plot(sw["k"], sw["inertia"] / 1000, color=ss.BLUE, marker="o", lw=2)
-    ax.set_xlabel("k")
-    ax.set_ylabel("inertia (천)")
-    ax.set_title("inertia: elbow 없이 일정하게 감소")
-    ax.grid(axis="y")
-    fig.tight_layout()
+    a.axhspan(top - 0.03, top, color=ss.LIGHT, lw=0)
+    a.plot(raw.index, raw["silhouette"], color=ss.GRAY, marker="o", ms=4, lw=1.5, ls="--")
+    a.plot(sw.index, sw["silhouette"], color=ss.BLUE, marker="o", ms=5, lw=2)
+    a.plot([k], [sw.loc[k, "silhouette"]], color=ss.RED, marker="o", ms=9, zorder=5)
+    a.text(k, 0.13, f"k={k} 선택\n{sw.loc[k, 'silhouette']:.3f}", color=ss.RED, weight="bold", ha="left", va="center")
+    a.text(8, 0.375, "정규화 전", color=ss.MUTED, ha="right")
+    a.text(8, 0.13, "정규화 뒤", color=ss.BLUE, weight="bold", ha="right", va="center")
+    a.set_ylim(0, 0.42)
+    ss.head(a, "silhouette", "회색 띠는 최대값에서 0.03 안")
+    b.plot(sw.index, sw["inertia"] / 1000, color=ss.BLUE, marker="o", ms=5, lw=2)
+    b.set_ylim(0, 26)
+    for x, ha in [(sw.index[0], "left"), (sw.index[-1], "right")]:
+        b.text(x, sw.loc[x, "inertia"] / 1000 - 1.4, f"{sw.loc[x, 'inertia'] / 1000:.1f}", ha=ha, va="top")
+    ss.head(b, "inertia", "천 단위, 정규화 뒤")
+    for ax in (a, b):
+        ax.set_xticks(sw.index)
+        ax.set_xlim(2.7, 8.4)
+        ax.set_xlabel("k")
     ss.save(fig, "fig4_k_sweep")
 
 
 def fig5():
     hs = pd.read_csv(RES / "pattern_hour_share.csv")
+    use = pd.read_csv(RES / "pattern_feature_use.csv", index_col=0).drop(index="전체")
+    use.index = use.index.astype(int)
+    share = pd.read_csv(RES / "pattern_share.csv").set_index("pattern")
     names = pat_name()
-    pats = sorted(hs["pattern"].unique())
-    grids = [hour_grid(hs, FEAT, p).to_numpy() for p in pats]
-    vmax = np.max(np.stack(grids), axis=0).max(1)
-    fig, axes = plt.subplots(1, len(pats), figsize=(14, 4.4), gridspec_kw={"width_ratios": [1.35, 1, 1]})
-    for i, (p, m) in enumerate(zip(pats, grids)):
-        heat(axes[i], m, vmax, FNAME, names[p], show_y=i == 0)
-        if i:
-            axes[i].set_yticks([])
-        axes[i].title.set_color(PAT[p])
-    fig.suptitle(
-        "패턴별 시각 사용 비율 (기능마다 세 패턴 중 최대가 가장 진함, 점선 = 기본 스케줄 시각)",
-        x=0.01,
-        ha="left",
-        fontsize=10,
-        color=ss.MUTED,
-    )
-    fig.tight_layout()
-    ss.save(fig, "fig5_pattern_heatmaps")
-
-
-def fig6():
-    r = pd.read_csv(RES / "pattern_feature_use.csv", index_col=0)
-    names = pat_name()
-    rows = [names[int(p)] for p in r.index[:-1]] + ["전체"]
-    m = r.to_numpy()
-    fig, ax = plt.subplots(figsize=(11, 3.4))
-    ax.imshow(m, aspect="auto", cmap=SEQ, vmin=0, vmax=1)
-    for i in range(m.shape[0]):
-        for j in range(m.shape[1]):
+    feats = [f for f in FEAT if use[f].max() >= 0.1]
+    grids = {
+        p: hs[hs["pattern"] == p]
+        .pivot(index="feature", columns="hr", values="share")
+        .reindex(index=feats, columns=range(24))
+        .fillna(0)
+        .to_numpy()
+        for p in names
+    }
+    vmax = np.max(np.stack(list(grids.values())), axis=0).max(1)
+    fig, axes = plt.subplots(len(names), 1, figsize=(ss.W, 5.6))
+    for ax, p in zip(axes, names):
+        heat(ax, grids[p], vmax, [NAME[f] for f in feats], hours=ax is axes[-1])
+        ax.set_title(f"{names[p]}  (기기-일의 {share.loc[p, 'day_share']:.0%})")
+        col_head(ax, 27.4, "쓴 날 비율")
+        for i, f in enumerate(feats):
+            # 다른 두 패턴보다 15%p 넘게 많이 쓴 기능만 강조
+            hot = use.loc[p, f] - use[f].drop(p).max() > 0.15
             ax.text(
-                j,
-                i,
-                f"{m[i, j]:.0%}",
-                ha="center",
+                27.4,
+                i + 0.5,
+                f"{use.loc[p, f]:.0%}",
+                ha="right",
                 va="center",
-                fontsize=9,
-                color="white" if m[i, j] > 0.55 else ss.DARK,
+                color=ss.RED if hot else ss.DARK,
+                weight="bold" if hot else "normal",
             )
-    ax.set_xticks(range(len(FEAT)))
-    ax.set_xticklabels(FNAME, rotation=30, ha="right")
-    ax.set_yticks(range(len(rows)))
-    ax.set_yticklabels(rows)
-    ax.axhline(len(rows) - 1.5, color="white", lw=3)
-    for s in ax.spines.values():
-        s.set_visible(False)
-    ax.set_title("패턴별 기능 사용률 (그날 그 기능을 한 번이라도 쓴 기기-일 비율)")
-    fig.tight_layout()
-    ss.save(fig, "fig6_pattern_feature_use")
+    ss.save(fig, "fig5_pattern_heatmaps")
 
 
 def fig7():
     st = pd.read_csv(RES / "seq_steps.csv", index_col=0)
     pr = pd.read_csv(RES / "seq_profile.csv", index_col=0)
-    names = pat_name()
-    pats = [c for c in st.columns if c != "전체"]
-    fig, ax = plt.subplots(figsize=(11, 3.9))
+    names = {"전체": "전체"} | {str(p): n for p, n in pat_name().items()}
+    fig, axes = plt.subplots(len(names), 1, figsize=(ss.W, 4.8), sharex=True, sharey=True)
     x = st.index.to_numpy()
-    for p in pats:
-        ax.plot(x, st[p], color=PAT[int(p)], marker="o", lw=2, label=names[int(p)])
-    ax.axvspan(4.5, 10.5, color=ss.LIGHT, zorder=0)
-    ax.text(
-        4.6,
-        ax.get_ylim()[1] * 0.92,
-        f"앞 4개로 자르면 잘리는 날 {pr.loc['전체', 'cut_by_trunc_share']:.1%}",
-        fontsize=9,
-        color=ss.MUTED,
-    )
-    ax.set_xticks(x)
-    ax.set_xticklabels([str(v) if v < 10 else "10+" for v in x])
-    ax.set_xlabel("하루 사용 횟수 (기능을 새로 시작할 때마다 1회)")
-    ax.set_ylabel("기기-일 비율")
-    ax.set_title(
-        f"하루 사용 횟수: 중앙값 {pr.loc['전체', 'uses_median']:.0f}회, 5회 넘는 날 {pr.loc['전체', 'over5_share']:.1%}"
-    )
-    ax.legend(loc="upper left")
-    fig.tight_layout()
+    for ax, (c, name) in zip(axes, names.items()):
+        ax.bar(x, st[c], color=[ss.GRAY if v <= 4 else ss.BLUE for v in x], width=0.8)
+        ax.axvline(4.5, color=ss.RED, lw=1.2, ls=(0, (4, 3)))
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(length=0)
+        ax.text(-0.1, 0.17, name, ha="right", va="bottom", weight="semibold", color=ss.DARK, fontsize=11)
+        ax.text(-0.1, 0.13, f"중앙값 {pr.loc[c, 'uses_median']:.0f}회", ha="right", va="top", color=ss.MUTED)
+        ax.text(10.8, 0.17, f"{pr.loc[c, 'cut_by_trunc_share']:.1%}", va="bottom", color=ss.RED, weight="bold")
+        ax.text(10.8, 0.13, "잘리는 날", va="top", color=ss.MUTED)
+        ax.text(10, st.loc[10, c] + 0.015, f"{st.loc[10, c]:.0%}", ha="center", va="bottom", color=ss.MUTED)
+    axes[0].text(4.7, 0.5, "앞 4개로 자르면 여기부터 잘림", color=ss.RED, va="center")
+    axes[0].set_ylim(0, 0.58)
+    axes[-1].set_xticks(x, [f"{v}회" if v < 10 else "10회 이상" for v in x])
+    axes[-1].set_xlim(-1.9, 12)
     ss.save(fig, "fig7_daily_uses")
 
 
 def fig8():
     q = pd.read_csv(RES / "seq_top.csv")
     names = pat_name()
-    pats = sorted(q["pattern"].unique())
-    fig, axes = plt.subplots(len(pats), 1, figsize=(12, 2.0 * len(pats) + 0.6))
-    for ax, p in zip(axes, pats):
-        d = q[q["pattern"] == p].iloc[::-1]
-        y = np.arange(len(d))
-        ax.barh(y, d["share"], color=PAT[p], height=0.6)
-        for yi, (v, sq) in enumerate(zip(d["share"], d["seq_text"])):
-            ax.text(v, yi, f" {v:.1%}  {sq}", va="center", fontsize=8.5)
-        ax.set_yticks([])
-        ax.set_xlim(0, 1.4)
-        ax.set_xticks([])
-        ax.spines["bottom"].set_visible(False)
-        ax.spines["left"].set_visible(False)
-        ax.set_title(f"{names[p]}: 하루 순서 상위 5 (자르지 않음, 같은 기능 연속은 ×n)", fontsize=10, color=PAT[p])
-    fig.tight_layout()
+    fill = {"스케줄": (ss.RED, "white"), "이동": (ss.BLUE, "white"), "음성": (ss.GRAY, ss.DARK)}
+    n = 3  # 4, 5위는 1~6% 로 3위와 비슷한 모양이라 뺌
+    fig, ax = plt.subplots(figsize=(ss.W, 4.3))
+    y = 0.0
+    for p in names:
+        ax.text(0, y, names[p], weight="semibold", color=ss.DARK, fontsize=11.5, va="center")
+        for r in q[q["pattern"] == p].head(n).itertuples():
+            y += 1
+            ax.text(0.95, y, f"{r.share:.1%}", ha="right", va="center", weight="bold" if r.share > 0.2 else "normal")
+            x = 1.15
+            steps = r.seq_text.split(" -> ")
+            for i, s in enumerate(steps):
+                name, _, times = s.partition(" ×")
+                w = 1.45 if times else 1.0
+                bg, fg = fill.get(SHORT[name], ("#e4e4e7", ss.DARK))
+                ax.barh(y, w - 0.08, left=x, color=bg, height=0.74)
+                ax.text(
+                    x + w / 2 - 0.04,
+                    y,
+                    SHORT[name] + (f" ×{times}" if times else ""),
+                    ha="center",
+                    va="center",
+                    color=fg,
+                    fontsize=10,
+                )
+                x += w
+        y += 1.35
+    ax.set_xlim(0, 10.2)
+    ax.set_ylim(y - 0.8, -0.6)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.spines[["left", "bottom"]].set_visible(False)
     ss.save(fig, "fig8_day_sequences")
 
 
 def fig9():
-    t = pd.read_csv(RES / "seq_transitions.csv")
     names = pat_name()
-    pats = sorted(t["pattern"].unique())
-    fig, axes = plt.subplots(1, len(pats), figsize=(14, 3.6))
-    for ax, p in zip(axes, pats):
-        d = t[t["pattern"] == p].iloc[::-1]
-        y = np.arange(len(d))
-        ax.barh(y, d["share"], color=PAT[p], height=0.6)
-        for yi, v in zip(y, d["share"]):
-            ax.text(v, yi, f" {v:.0%}", va="center", fontsize=8.5)
-        ax.set_yticks(y)
-        ax.set_yticklabels([f"{a} -> {b}" for a, b in zip(d["from"], d["to"])], fontsize=8.5)
-        ax.set_xlim(0, d["share"].max() * 1.3)
-        ax.set_xticks([])
-        ax.spines["bottom"].set_visible(False)
-        ax.set_title(names[p], fontsize=10, color=PAT[p])
-    fig.suptitle("다음에 쓰는 기능 (사용 1회 뒤의 사용 1회, 패턴 안 전이 중 비중)", x=0.01, ha="left", fontsize=11)
-    fig.tight_layout()
+    p = next(k for k, v in names.items() if v == "저녁 패턴")
+    t = pd.read_csv(RES / "seq_transitions.csv")
+    t = t[t["pattern"] == p].iloc[::-1]
+    fig, ax = plt.subplots(figsize=(ss.W, 2.8))
+    back = t["to"] == NAME["fixed"]
+    ax.barh(range(len(t)), t["share"], color=np.where(back, ss.RED, ss.GRAY), height=0.62)
+    for y, v in enumerate(t["share"]):
+        ax.text(v + 0.003, y, f"{v:.1%}", va="center")
+    ax.set_yticks(range(len(t)), [f"{a} → {b}" for a, b in zip(t["from"], t["to"])])
+    ax.text(
+        t["share"].max(),
+        1.5,
+        f"제자리 모드로 돌아오는 세 경우\n합해서 {t.loc[back, 'share'].sum():.0%}",
+        color=ss.RED,
+        weight="bold",
+        ha="right",
+        va="center",
+        linespacing=1.4,
+    )
+    ax.set_xlim(0, t["share"].max() * 1.12)
+    ax.set_xticks([])
+    ax.tick_params(length=0)
+    ax.spines["bottom"].set_visible(False)
     ss.save(fig, "fig9_transitions")
 
 
+def main_pattern(k):
+    """기기마다 가장 자주 속한 패턴 (04 와 같음)"""
+    return k.groupby("serial")["pattern"].agg(lambda s: s.value_counts().sort_index().idxmax())
+
+
 def fig10():
+    k = pd.read_csv(RES / "pattern_by_day.csv", parse_dates=["dt"])
     s = pd.read_csv(RES / "pattern_share.csv").set_index("pattern")
-    names = pat_name()
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), gridspec_kw={"width_ratios": [1.5, 1]})
-    ax = axes[0]
-    x = np.arange(len(s))
-    w = 0.38
-    ax.bar(x - w / 2, s["day_share"], w, color=[PAT[p] for p in s.index], label="기기-일 기준")
-    ax.bar(x + w / 2, s["device_share"], w, color=[PAT[p] for p in s.index], alpha=0.45, label="기기 기준 (주 패턴)")
-    for xi, (a, b) in enumerate(zip(s["day_share"], s["device_share"])):
-        ax.text(xi - w / 2, a, f"{a:.0%}", ha="center", va="bottom", fontsize=9)
-        ax.text(xi + w / 2, b, f"{b:.0%}", ha="center", va="bottom", fontsize=9, color=ss.MUTED)
-    ax.set_xticks(x)
-    ax.set_xticklabels(
-        [" ".join(names[p].split(" ")[:2]) + "\n" + names[p].split(" ", 2)[2] for p in s.index], fontsize=8.5
-    )
-    ax.set_ylabel("비중")
-    ax.set_ylim(0, max(s["day_share"].max(), s["device_share"].max()) * 1.25)
-    ax.legend(loc="upper right")
-    ax.set_title("기기-일 기준과 기기 기준의 순위가 다르다")
-    ax = axes[1]
-    ax.barh(x[::-1], s["days_per_device"], color=[PAT[p] for p in s.index], height=0.55)
-    for yi, v, c in zip(x[::-1], s["days_per_device"], s["consistency"]):
-        ax.text(v, yi, f" {v:.1f}일, 일관성 {c:.2f}", va="center", fontsize=9)
-    ax.set_yticks(x[::-1])
-    ax.set_yticklabels([f"패턴 {p}" for p in s.index])
-    ax.set_xlim(0, s["days_per_device"].max() * 1.8)
-    ax.set_xlabel("주 패턴 기기 1대당 기기-일 (평일 20일 중)")
-    ax.set_title("기기당 날 수와 일관성")
-    fig.tight_layout()
-    ss.save(fig, "fig10_pattern_share")
+    names, mp = pat_name(), main_pattern(k)
+    days = k.groupby("serial").size().groupby(mp).mean()
+    rng = np.random.default_rng(SEED)
+    n = 25
+    fig, axes = plt.subplots(1, len(names), figsize=(ss.W, 4.4))
+    cmap = ListedColormap(["#f4f4f5", ss.BLUE, ss.RED])
+    for ax, p in zip(axes, names):
+        pick = rng.choice(mp.index[mp == p], n, replace=False)
+        g = k[k["serial"].isin(pick)].assign(v=lambda d: np.where(d["pattern"] == p, 1, 2))
+        g = g.pivot(index="serial", columns="dt", values="v").reindex(columns=DAYS).fillna(0)
+        g = g.loc[(g == 1).sum(axis=1).sort_values(ascending=False, kind="stable").index]
+        ax.pcolormesh(g.to_numpy(), cmap=cmap, vmin=0, vmax=2, edgecolor="white", lw=1.2)
+        ax.invert_yaxis()
+        ax.set_yticks([])
+        ax.set_xticks([0.5, 9.5, 19.5], ["1일째", "10", "20"])
+        ax.tick_params(length=0)
+        ax.spines[["left", "bottom"]].set_visible(False)
+        ss.head(
+            ax,
+            names[p] + " 기기",
+            f"기기의 {s.loc[p, 'device_share']:.0%}, 기기당 {days[p]:.1f}일",
+        )
+        ax.set_xlabel(f"일관성 {s.loc[p, 'consistency']:.3f}", color=ss.DARK, weight="semibold")
+    marks = [plt.Rectangle((0, 0), 1, 1, color=cmap(i)) for i in (1, 2, 0)]
+    fig.legend(marks, ["주 패턴인 날", "다른 패턴인 날", "기록이 1건 이하인 날"], loc="outside lower center", ncol=3)
+    ss.save(fig, "fig10_device_days")
 
 
 def fig11():
     sm = pd.read_csv(RES / "seq_similarity.csv").set_index("pattern")
     names = pat_name()
-    fig, ax = plt.subplots(figsize=(10, 3.6))
-    x = np.arange(len(sm))
-    w = 0.36
-    ax.bar(x - w / 2, sm["within_device"], w, color=[PAT[p] for p in sm.index], label="같은 기기의 두 날")
-    ax.bar(x + w / 2, sm["between_device"], w, color=ss.GRAY, label="같은 패턴 다른 기기의 두 날")
-    for xi, (a, b) in enumerate(zip(sm["within_device"], sm["between_device"])):
-        ax.text(xi - w / 2, a, f"{a:.2f}", ha="center", va="bottom", fontsize=9)
-        ax.text(xi + w / 2, b, f"{b:.2f}", ha="center", va="bottom", fontsize=9, color=ss.MUTED)
-    ax.set_xticks(x)
-    ax.set_xticklabels([names[p] for p in sm.index], fontsize=9)
-    ax.set_ylabel("전이 집합 Jaccard")
-    ax.set_ylim(0, 0.6)
-    ax.legend(loc="upper left")
-    ax.set_title("하루 순서는 같은 기기끼리 조금 더 닮았을 뿐이다")
-    fig.tight_layout()
+    fig, ax = plt.subplots(figsize=(ss.W, 2.6))
+    y = np.arange(len(sm))[::-1]
+    for yi, (p, r) in zip(y, sm.iterrows()):
+        a, b = r["between_device"], r["within_device"]
+        c = ss.RED if names[p] == "저녁 패턴" else ss.BLUE
+        ax.plot([a, b], [yi, yi], color=c, lw=2.5, alpha=0.5, solid_capstyle="butt")
+        ax.plot([a], [yi], "o", color="white", mec=c, mew=1.8, ms=9)
+        ax.plot([b], [yi], "o", color=c, ms=10)
+        ax.text(a - 0.02, yi, f"{a:.2f}", ha="right", va="center", color=ss.MUTED)
+        ax.text(b + 0.02, yi, f"{b:.2f}", va="center", color=c, weight="bold")
+    p0 = sm.iloc[0]
+    ax.text(p0["between_device"], y[0] + 0.32, "다른 기기의 날과", ha="right", va="bottom", color=ss.MUTED)
+    ax.text(p0["within_device"], y[0] + 0.32, "같은 기기의 날끼리", va="bottom", color=ss.RED, weight="bold")
+    ax.set_yticks(y, [names[p] for p in sm.index])
+    ax.set_ylim(-0.5, 2.8)
+    ax.set_xlim(0, 1)
+    ax.set_xticks([0, 0.5, 1], ["0\n겹침 없음", "0.5", "1\n전이가 모두 같음"])
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    ax.grid(axis="x")
     ss.save(fig, "fig11_sequence_similarity")
 
 
-def fig12():
-    sil = pd.read_csv(RES / "silhouette_by_unit.csv")
-    xt = pd.read_csv(RES / "device_type_x_pattern.csv", index_col=0)
-    names = pat_name()
-    fig, axes = plt.subplots(1, 2, figsize=(12, 3.9), gridspec_kw={"width_ratios": [1, 1.5]})
-    ax = axes[0]
-    ax.bar(sil["unit"], sil["silhouette"], color=[ss.GRAY, ss.BLUE], width=0.55)
-    for xi, (v, k) in enumerate(zip(sil["silhouette"], sil["k"])):
-        ax.text(xi, v, f"{v:.2f} (k={k})", ha="center", va="bottom", fontsize=9)
-    ax.set_ylim(0, 0.45)
-    ax.set_ylabel("silhouette")
-    ax.set_title("분석 단위를 기기로 바꾸면 묶임이 뚜렷해진다")
-    ax = axes[1]
-    y = np.arange(len(xt))[::-1]
-    left = np.zeros(len(xt))
-    for c in xt.columns:
-        p = int(c)
-        color = ss.LIGHT if p == 0 else PAT[p]
-        v = xt[c].to_numpy()
-        ax.barh(
-            y,
-            v,
-            left=left,
-            color=color,
-            height=0.6,
-            edgecolor="white",
-            label="군집 대상 날 없음" if p == 0 else names[p],
-        )
-        for yi, l0, vi in zip(y, left, v):
-            if vi >= 0.08:
-                ax.text(
-                    l0 + vi / 2,
-                    yi,
-                    f"{vi:.0%}",
-                    ha="center",
-                    va="center",
-                    fontsize=8.5,
-                    color="white" if p else ss.DARK,
-                )
-        left += v
-    ax.set_yticks(y)
-    ax.set_yticklabels([f"유형 {i}" for i in xt.index])
-    ax.set_xlim(0, 1)
-    ax.set_xlabel("유형 안 기기의 주 패턴 구성")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=8)
-    ax.set_title("기기 유형 x 기기-일 주 패턴")
-    fig.tight_layout()
-    ss.save(fig, "fig12_unit_compare")
-
-
 def fig13():
-    ph = pd.read_csv(RES / "personal_hours.csv")
-    vh = pd.read_csv(RES / "personal_voice_hour.csv")
-    fig, axes = plt.subplots(1, 2, figsize=(12, 3.9), gridspec_kw={"width_ratios": [1.1, 1]})
-    ax = axes[0]
-    y = np.arange(len(ph))[::-1]
-    ax.barh(y + 0.18, ph["within_sd_h"], 0.34, color=ss.BLUE, label="기기 안 (날마다 흔들림)")
-    ax.barh(y - 0.18, ph["between_sd_h"], 0.34, color=ss.GRAY, label="기기 사이 (기기마다 다름)")
-    for yi, a, b in zip(y, ph["within_sd_h"], ph["between_sd_h"]):
-        ax.text(a, yi + 0.18, f" {a:.1f}", va="center", fontsize=8.5)
-        ax.text(b, yi - 0.18, f" {b:.1f}", va="center", fontsize=8.5, color=ss.MUTED)
-    ax.set_yticks(y)
-    ax.set_yticklabels(ph["name"])
-    ax.set_xlabel("하루 첫 사용 시각의 표준편차 (시간)")
-    ax.set_xlim(0, ph[["within_sd_h", "between_sd_h"]].to_numpy().max() * 1.3)
-    ax.legend(loc="lower right", fontsize=8.5)
-    ax.set_title("기능별 첫 사용 시각 (주 패턴 날만)")
-    ax = axes[1]
-    ax.bar(vh["voice_median_block"], vh["devices"], width=1.6, color=ss.ORANGE)
-    ax.set_xticks(range(0, 24, 4))
-    ax.set_xlabel("기기의 음성 대화 첫 사용 시각 (중앙값, 2시간 구간)")
-    ax.set_ylabel("기기 수")
-    ax.set_title("음성을 쓰는 시각은 기기마다 다르다")
-    fig.tight_layout()
+    ph = pd.read_csv(RES / "personal_hours.csv").set_index("feature")
+    k = pd.read_csv(RES / "pattern_by_day.csv", parse_dates=["dt"])
+    mp = main_pattern(k)
+    e = pd.read_csv(DATA / "events.csv.gz", parse_dates=["dt", "start_ts"], usecols=lambda c: "truth" not in c)
+    e = relabel_schedule(e).merge(k[k["pattern"] == k["serial"].map(mp)], on=["serial", "dt"])
+    rng = np.random.default_rng(SEED)
+    n = 60
+    fig, axes = plt.subplots(1, 2, figsize=(ss.W, 4.0))
+    for ax, f, c in [(axes[0], "voice", ss.RED), (axes[1], "patrol", ss.BLUE)]:
+        t = e[e["feature"] == f].groupby(["serial", "dt"])["start_ts"].min()
+        t = (t.dt.hour + t.dt.minute / 60).rename("h").reset_index()
+        t = t[t.groupby("serial")["h"].transform("size") >= MIN_DAYS]
+        assert t["serial"].nunique() == ph.loc[f, "devices"]  # 05 와 같은 기기인지
+        med = t.groupby("serial")["h"].median()
+        order = med.loc[rng.choice(med.index, n, replace=False)].sort_values().index
+        t = t[t["serial"].isin(order)]
+        y = t["serial"].map({s: i for i, s in enumerate(order)})
+        ax.hlines(range(n), 0, 24, color="#f4f4f5", lw=1, zorder=0)
+        ax.scatter(t["h"], y, s=9, color=c, alpha=0.55, lw=0, zorder=2)
+        ax.set_ylim(n, -1)
+        ax.set_xlim(0, 24)
+        ax.set_xticks([0, 6, 12, 18], ["0시", "6시", "12시", "18시"])
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        r = ph.loc[f]
+        ss.head(ax, NAME[f], f"기기 안 {r['within_sd_h']:.1f}시간, 기기 사이 {r['between_sd_h']:.1f}시간")
     ss.save(fig, "fig13_personal_hours")
 
 
 def fig14():
     s = pd.read_csv(RES / "eval_schedule_heuristic.csv").iloc[0]
-    fig, ax = plt.subplots(figsize=(9, 3.0))
     rows = [
-        ("실제로 스케줄을 켠 기기", s["devices_truth_on"], ss.ORANGE),
-        ("휴리스틱: 20일 중 한 번이라도 잡힌 기기", s["devices_any_schedule"], ss.GRAY),
-        ("휴리스틱: 20일 중 10일 이상 잡힌 기기", s["devices_schedule_half_days"], ss.BLUE),
+        ("실제로 스케줄을 켠 기기", s["devices_truth_on"], ss.BLUE),
+        ("한 번이라도 잡힌 기기", s["devices_any_schedule"], ss.RED),
+        ("10일 이상 잡힌 기기", s["devices_schedule_half_days"], ss.GRAY),
     ]
+    fig, ax = plt.subplots(figsize=(ss.W, 2.0))
     y = np.arange(len(rows))[::-1]
-    for yi, (lab, v, c) in zip(y, rows):
-        ax.barh(yi, v, color=c, height=0.55)
-        ax.text(v, yi, f" {v:.1%}", va="center", fontsize=9)
-    ax.set_yticks(y)
-    ax.set_yticklabels([r[0] for r in rows])
-    ax.set_xlim(0, 0.6)
+    ax.barh(y, [r[1] for r in rows], color=[r[2] for r in rows], height=0.6)
+    ax.plot([rows[0][1]] * 2, [-0.5, y[0] - 0.3], color=ss.DARK, lw=1.2, ls=(0, (4, 3)))
+    for yi, (_, v, c) in zip(y, rows):
+        tc = ss.DARK if c == ss.GRAY else "white"
+        ax.text(v - 0.006, yi, f"{v:.1%}", ha="right", va="center", color=tc, weight="bold", fontsize=11)
+    ax.set_yticks(y, [r[0] for r in rows])
+    ax.set_xlim(0, 0.43)
     ax.set_xticks([])
+    ax.tick_params(length=0)
     ax.spines["bottom"].set_visible(False)
-    ax.set_title(f"기본 스케줄 휴리스틱: 이벤트 정밀도 {s['precision']:.1%}여도 기기 비율은 부푼다")
-    fig.tight_layout()
     ss.save(fig, "fig14_schedule_heuristic")
 
 
 def fig15():
-    ev = pd.read_csv(RES / "eval_summary.csv")
-    a = ev[ev["what"].str.startswith("기기")].copy()
-    a["ari"] = a["ari"].astype(float)
-    norm = pd.read_csv(RES / "eval_pattern_x_state.csv", index_col=0)
-    raw = pd.read_csv(RES / "eval_raw_pattern_x_state.csv", index_col=0)
-    st = {
-        "S1": ("종일 제자리 + 스케줄", ss.ORANGE),
-        "S2": ("저녁 제자리 + 이동/호출", ss.BLUE),
-        "S3": ("음성 중심", "#B8913A"),
-    }
-    fig, axes = plt.subplots(1, 3, figsize=(14, 4.0), gridspec_kw={"width_ratios": [1.1, 1, 1], "wspace": 0.35})
-    ax = axes[0]
-    y = np.arange(len(a))[::-1]
-    ax.barh(y, a["ari"], color=[ss.BLUE, ss.GRAY, ss.BLUE, ss.BLUE][: len(a)], height=0.55)
-    for yi, v in zip(y, a["ari"]):
-        ax.text(v, yi, f" {v:.2f}", va="center", fontsize=9)
-    ax.set_yticks(y)
-    ax.set_yticklabels([w.replace(" vs ", "\nvs ") for w in a["what"]], fontsize=8.5)
-    ax.set_xlim(0, 1.15)
-    ax.set_xlabel("ARI (가상데이터에 넣은 구조와 일치도)")
-    ax.set_title("ground truth 를 얼마나 되찾나")
-    for ax, t, title in [(axes[1], norm, "정규화 뒤 패턴의 실제 상태"), (axes[2], raw, "정규화 전 패턴의 실제 상태")]:
-        yy = np.arange(len(t))[::-1]
-        left = np.zeros(len(t))
-        for s in ["S1", "S2", "S3"]:
-            v = t[s].to_numpy()
-            ax.barh(yy, v, left=left, color=st[s][1], height=0.6, edgecolor="white", label=st[s][0])
-            for yi, l0, vi in zip(yy, left, v):
-                if vi >= 0.1:
-                    ax.text(l0 + vi / 2, yi, f"{vi:.0%}", ha="center", va="center", fontsize=8.5, color="white")
-            left += v
-        ax.set_yticks(yy)
-        ax.set_yticklabels([f"패턴 {p}" for p in t.index])
-        ax.set_xlim(0, 1)
-        ax.set_title(title)
-    axes[2].legend(loc="upper center", bbox_to_anchor=(-0.1, -0.12), ncol=3, fontsize=8.5)
+    ev = pd.read_csv(RES / "eval_summary.csv").set_index("what")["ari"]
+    st = {"S2": "저녁", "S1": "종일", "S3": "음성 중심"}
+    fig, axes = plt.subplots(1, 2, figsize=(ss.W, 2.9))
+    for ax, f, name in [
+        (axes[0], "eval_pattern_x_state", "정규화"),
+        (axes[1], "eval_raw_pattern_x_state", "정규화 전"),
+    ]:
+        t = pd.read_csv(RES / f"{f}.csv", index_col=0)
+        t.index = t.idxmax(axis=1)  # 패턴마다 가장 많은 상태로 이름 붙임
+        m = t.loc[list(st), list(st)].to_numpy()
+        ax.imshow(m, aspect="auto", cmap=SEQ, vmin=0, vmax=1.15)
+        for (i, j), v in np.ndenumerate(m):
+            txt = f"{v:.0%}" if v in (0, 1) else f"{v:.1%}"
+            ax.text(j, i, txt, ha="center", va="center", color="white" if v > 0.5 else ss.DARK, fontsize=11)
+        ax.set_yticks(range(3), [f"{s} 패턴" for s in st.values()] if ax is axes[0] else [""] * 3)
+        ax.set_xticks(range(3), list(st.values()))
+        ax.set_xlabel("가상데이터에 넣은 하루 상태")
+        ax.tick_params(length=0)
+        for s in ax.spines.values():
+            s.set_visible(False)
+        ss.head(ax, "정규화 뒤" if name == "정규화" else name, f"ARI {float(ev[f'기기-일 패턴 ({name})']):.3f}")
     ss.save(fig, "fig15_eval")
 
 
 if __name__ == "__main__":
     ss.setup()
-    for f in [fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, fig9, fig10, fig11, fig12, fig13, fig14, fig15]:
+    plt.rcParams["text.color"] = ss.DARK
+    for f in [fig2, fig3, fig4, fig5, fig7, fig8, fig9, fig10, fig11, fig13, fig14, fig15]:
         f()

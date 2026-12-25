@@ -1,7 +1,48 @@
-"""선택한 k 로 기기-일 패턴을 묶고, 패턴마다 기능 사용률, 시각 분포, 비중, 일관성을 정리. 순서는 05"""
+"""선택한 k 로 기기-일 패턴을 묶고, 패턴마다 기능 사용률, 시각 분포, 비중, 일관성을 정리. 순서는 05
 
+일관성은 주 패턴을 고른 날들로 다시 잰 비율이라 우연만으로도 높음. 비교할 값 둘을 consistency_check.csv 에
+"""
+
+import numpy as np
 import pandas as pd
-from common import DATA, FEAT, OCC, RES, day_matrix, kmeans, relabel_by_size
+from common import DATA, DAYS, FEAT, OCC, RES, SEED, day_matrix, kmeans, relabel_by_size
+
+N_SHUFFLE = 200
+
+
+def main_and_ratio(dev, pat, n_dev, k):
+    """기기마다 주 패턴 (동률이면 작은 번호) 과 그 패턴인 날의 비율"""
+    t = np.bincount(dev * k + pat - 1, minlength=n_dev * k).reshape(n_dev, k)
+    return t.argmax(1) + 1, t.max(1) / t.sum(1)
+
+
+def by_main(main, ratio, k):
+    return [ratio[main == p].mean() for p in range(1, k + 1)] + [ratio.mean()]
+
+
+def consistency_check(keys, k):
+    """잰 일관성 / 패턴 번호를 섞은 우연 값 / 앞 절반에서 고른 주 패턴이 뒤 절반에 나온 비율"""
+    dev, serials = pd.factorize(keys["serial"])
+    pat, n_dev = keys["pattern"].to_numpy(), len(serials)
+    seen = by_main(*main_and_ratio(dev, pat, n_dev, k), k)
+    rng = np.random.default_rng(SEED)
+    # 전체에서 섞음. 기기별 날 수와 패턴 비중은 그대로
+    chance = [by_main(*main_and_ratio(dev, rng.permutation(pat), n_dev, k), k) for _ in range(N_SHUFFLE)]
+
+    early = (keys["dt"] < DAYS[len(DAYS) // 2]).to_numpy()
+    first = keys[early].groupby("serial")["pattern"].agg(lambda s: s.value_counts().sort_index().idxmax())
+    late = keys[~early].assign(main=lambda d: d["serial"].map(first)).dropna(subset=["main"])
+    hit = (late["pattern"] == late["main"]).groupby([late["main"], late["serial"]]).mean()
+    g = hit.groupby("main")
+    return pd.DataFrame(
+        {
+            "pattern": [*range(1, k + 1), "전체"],
+            "consistency": np.round(seen, 3),
+            "shuffled": np.mean(chance, axis=0).round(3),
+            "split_devices": [*g.size(), len(hit)],
+            "split_half": np.round([*g.mean(), hit.mean()], 3),
+        }
+    )
 
 
 def main():
@@ -42,6 +83,8 @@ def main():
     share["days_per_device"] = (share["device_days"] / share["devices"]).round(1)
     share.index.name = "pattern"
     share.to_csv(RES / "pattern_share.csv")
+    check = consistency_check(keys, k)
+    check.to_csv(RES / "consistency_check.csv", index=False)
 
     # 패턴별 요약 (시작 건수, 기능 수, 제자리 점유, 스케줄 있는 날)
     dd = (
@@ -66,6 +109,7 @@ def main():
     prof.to_csv(RES / "pattern_profile.csv")
 
     print(share.to_string())
+    print(check.to_string(index=False))
     print(rate.round(2).to_string())
     print(prof.to_string())
     assert set(OCC) <= set(FEAT)

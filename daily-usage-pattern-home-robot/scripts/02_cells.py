@@ -73,7 +73,7 @@ def main():
     total = n_dev * len(DAYS)
     comp = pd.DataFrame(
         [
-            {"group": "무사용 날", "device_days": total - len(day_n)},
+            {"group": "미사용 날", "device_days": total - len(day_n)},
             {"group": "기록 1건 날", "device_days": int((day_n < MIN_EVENTS).sum())},
             {"group": "군집 대상 날", "device_days": int((day_n >= MIN_EVENTS).sum())},
         ]
