@@ -19,8 +19,8 @@ for s in scripts/0*.py; do .venv/bin/python "$s"; done
 |---|---|---|
 | 01 | 가상 구직자 6,000명. 잠재 유형 4개, 비활성 30%(취업 완료/이탈), 입력 빈약 25% | `data/jobseekers.csv` |
 | 02 | k sweep, k=5 구성, 비활성 군집 재분할, 채용 진행 상태로 확인되는 범위, 최근 경력 신입 규칙, 군집별 멈춘 사람과 규칙 오답 유형 세기 (`js_article_counts.csv`) | `js_*.csv` |
-| 03 | 분석 그림 | fig1 |
-| 04 | 사이트용 그림 4장, CSV에서 읽기만 함 | `outputs/figures/site/` |
+| 03 | 분석 그림 (사이트에는 안 씀) | fig1 |
+| 04 | 사이트용 그림 6장, CSV에서 읽기만 함 | `outputs/figures/site/` |
 
 `truth_*` 열은 02의 평가에만 쓰고 군집 feature에는 넣지 않음. 비활성 군집 재분할은 군집 전체로 학습하고, 평가만 취업 완료/이탈 행에서 함.
 
@@ -28,7 +28,7 @@ for s in scripts/0*.py; do .venv/bin/python "$s"; done
 
 - silhouette 0.283~0.308로 평평. k=5는 입력 빈약 사용자가 활동 수준별로 갈라지는 가장 작은 k
 - 비활성 군집 재분할 ARI -0.001(K-means, GMM 둘 다). 채용 진행 상태로 확인되는 건 844명 중 161명
-- 최근 경력 신입 규칙 recall 0.751, precision 0.683. 놓친 339명은 전부 입력 빈약
+- 최근 경력 신입 규칙 recall 0.751, precision 0.683. 놓친 339명은 전부 입력 빈약. 규칙 범위가 01의 생성 범위와 같아서 recall은 경력 칸이 찬 비율, precision은 전체 비율 0.227과 비교
 
 ## 알려진 문제
 
