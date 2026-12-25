@@ -11,7 +11,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 for s in scripts/0*.py; do .venv/bin/python "$s"; done
 ```
 
-20초 안쪽. numpy 2.4.4, pandas 3.0.2, matplotlib 3.10.8. Linux(Python 3.12.3)와 macOS(3.14.6, 3.14.7)에서 결과 CSV가 byte 단위로 같았음. png는 폰트 메타데이터 때문에 비교 안 함.
+20초 안쪽. numpy 2.4.4, pandas 3.0.2, matplotlib 3.10.8. Linux(Python 3.12.3)와 macOS(3.14.6, 3.14.7)에서 결과 CSV가 byte 단위로 같았음. 그림은 글꼴 (Pretendard, 없으면 AppleGothic)에 따라 달라져 비교 안 함.
 
 ## 스크립트
 
@@ -21,9 +21,9 @@ for s in scripts/0*.py; do .venv/bin/python "$s"; done
 | 02 | 일별 집계 두 벌. 시작일 귀속과 자정 분할 | `daily_startdate.csv`, `daily_midnight.csv` |
 | 03 | MAD 기준 z-score로 스파이크 검출, 신규/재활성/기존 분해, 요일과 시작 시각 프로파일 | `spike_days.csv`, `spike_decomposition.csv`, `hypothesis_table.csv` |
 | 04 | ground truth 대비 평가. 임계 민감도, carry-over 비교, OTA 직후 세션의 경로 비중 | `threshold_sensitivity.csv`, `path_share.csv`, `summary.csv` |
-| 05 | 그림 | `outputs/figures/fig1~5` |
+| 05 | 그림 5장 | `outputs/figures/site/fig1~5` |
 
-03의 판정 기준(MAD 기준 z 3.0, 신규 3일, 재활성 7일 간격, 집중 비율 0.5)과 04의 15분 창은 운영 분석에서 쓴 값을 그대로 옮긴 것. 03은 `is_ota`, `truth_*`를 읽지 않고 읽는 건 평가 04와 그림 05(OTA일 점 찍기, 경로별 히스토그램)뿐.
+03의 판정 기준(MAD 기준 z 3.0, 신규 3일, 재활성 7일 간격, 집중 비율 0.5)과 04의 15분 창은 운영 분석에서 쓴 값을 그대로 옮긴 것. 03은 `is_ota`, `truth_*`를 읽지 않고 읽는 건 평가 04와 그림 05(OTA일 표시, 경로별 세션 길이 분포)뿐.
 
 ## 확인할 숫자
 

@@ -8,13 +8,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 RES = ROOT / "outputs" / "results"
-FIG = ROOT / "outputs" / "figures"
 
 SEED = 42
 START = pd.Timestamp("2025-06-02")
 END = pd.Timestamp("2025-09-14")  # inclusive
-
-MAIN, SUB, G1, G2 = "#9E3D22", "#5B6B7A", "#B4B2A9", "#8A8F98"
 
 
 def robust_z(x):
