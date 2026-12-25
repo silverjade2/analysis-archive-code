@@ -22,6 +22,7 @@ for s in scripts/0*.py; do .venv/bin/python "$s"; done
 | 03 | 2차 시도. 표준화만 vs log1p + 표준화 (k=4), skewness, 노이즈 15대 추적 | `scaling_compare.csv`, `crosstab_*.csv`, `fig3~4` |
 | 04 | k=2~10 sweep (inertia, silhouette, ARI), k=4 vs 5 대조 | `k_sweep.csv`, `k_composition.csv`, `fig5~6` |
 | 05 | 최종 군집 (k=5) z-score 프로파일과 비즈니스 라벨 | `cluster_zscore.csv`, `cluster_labels.csv`, `fig7` |
+| 06 | 사이트용 그림 6장. 02, 03의 전처리별 결과는 교차표 한 장(`fig3_scaling_compare`)으로 합쳐 `fig4`는 없음 | `outputs/figures/site/` |
 
 ## 시도 순서와 숫자
 
