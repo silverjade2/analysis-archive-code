@@ -10,25 +10,27 @@
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
 for s in scripts/0[1-8]*.py; do .venv/bin/python "$s"; done
 .venv/bin/python scripts/09_seed_split_repeat.py
+.venv/bin/python scripts/10_site_figures.py
 ```
 
 01~08은 35초 정도 (05 학습 12초, 06 SHAP 11초). 09는 데이터 10벌을 다시 만들고 모델 120개를 학습해서 15분쯤, 인자로 seed를 주면 그것만 돌림 (`09_seed_split_repeat.py 42`).
 
-Python 3.14, numpy 2.5, pandas 3.0, scikit-learn 1.9, LightGBM 4.7, shap 0.52, matplotlib 3.11. macOS는 LightGBM이 쓰는 libomp가 따로 필요 (`brew install libomp`). fig5만 shap 라이브러리가 그리는 그림이라 픽셀이 조금 다를 수 있음.
+Python 3.14, numpy 2.5, pandas 3.0, scikit-learn 1.9, LightGBM 4.7, shap 0.52, matplotlib 3.11. macOS는 LightGBM이 쓰는 libomp가 따로 필요 (`brew install libomp`). 06의 fig5만 shap 라이브러리가 그리는 그림이라 픽셀이 조금 다를 수 있음.
 
 ## 스크립트
 
 | | 역할 | 주요 출력 |
 | --- | --- | --- |
 | 01 | 기기 500대 x 180일 일별 로그. 신호 3종 주입 | `data/device_events.csv`, `ground_truth.csv` |
-| 02 | 넣은 신호가 들어갔는지 이벤트일 기준 정렬로 확인 | `fig1~3`, `signal_validation.csv` |
+| 02 | 넣은 신호가 들어갔는지 이벤트일 기준 정렬로 확인 | `fig1~3`, `signal_validation.csv`, `event_aligned.csv` |
 | 03 | device-day feature 33개 + target (t+1~t+7 심각 이벤트) | `data/features.csv`, `feature_table_stats.csv` |
 | 04 | leakage 검증 3종. point-in-time recomputation check, target 정의, positive control | `leakage_checks.csv` |
-| 05 | time-based split (day 150부터 test, purge 7일) + LightGBM 불균형 처리 3종 | `model_compare.csv`, `split_stats.csv`, `fig4`, `data/model_*.joblib` (미커밋) |
-| 06 | SHAP 순위, W7 기여 방향, W7 제거 ablation | `shap_ranking.csv`, `ablation_w7.csv`, `fig5~6` |
+| 05 | time-based split (day 150부터 test, purge 7일) + LightGBM 불균형 처리 3종 | `model_compare.csv`, `split_stats.csv`, `pr_curves.csv`, `fig4`, `data/model_*.joblib` (미커밋) |
+| 06 | SHAP 순위, W7 기여 방향, W7 제거 ablation | `shap_ranking.csv`, `ablation_w7.csv`, `shap_test_rows.csv`, `fig5~6` |
 | 07 | test 구간 threshold sweep. 위젯 ThresholdExplorer 데이터 | `threshold_sweep.json` (사이트 `src/data/threshold-sweep.json`) |
 | 08 | 06에서 W3 순위가 낮은 이유. 이벤트까지 남은 일수별 feature 평균, 단일 feature AUC | `w3_by_horizon.csv`, `single_feature_auc.csv` |
 | 09 | 05의 비교를 seed 10개 x test 시작일 4개(day 120~150)로 반복, seed 42 test는 기기 단위 bootstrap CI | `model_compare_repeat.csv`, `model_compare_repeat_summary.csv`, `device_bootstrap.csv` |
+| 10 | 아티클 그림 7장. 위 CSV를 읽어 그리기만 하고 feature 값과 기기군만 `data/`에서 붙임 | `figures/site/fig1~7` |
 
 ## 확인할 숫자
 

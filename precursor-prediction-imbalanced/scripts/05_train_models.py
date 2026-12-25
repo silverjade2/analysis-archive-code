@@ -2,7 +2,7 @@
 
 - time-based split. day 150부터 test, 경계 7일 purge (day 143~149는 target window가 test를 봄)
 - 랜덤 분할 안 씀. 인접일 행은 window가 거의 겹치는 near-duplicate라 성능 부풀려짐
-- 지표는 PR-AUC 중심. 양성 0.36%에서 ROC-AUC는 후함
+- 지표는 PR-AUC 중심. 1:277에서는 음성의 1%만 잘못 불러도 오경보가 양성의 2.8배인데 ROC-AUC에는 안 보임
 """
 
 from pathlib import Path
@@ -93,6 +93,12 @@ print("saved: figures/fig4_pr_curves.png, data/model_*.joblib")
 res_dir = base / "outputs" / "results"
 res_dir.mkdir(parents=True, exist_ok=True)
 res.round(4).reset_index().to_csv(res_dir / "model_compare.csv", index=False)
+# 10의 fig4용. 전부 저장하면 모델당 만 행이라 recall이 바뀌는 점만
+points = []
+for name, model in variants.items():
+    prec, rec, _ = precision_recall_curve(y_te, model.predict_proba(X_te)[:, 1], drop_intermediate=True)
+    points.append(pd.DataFrame({"variant": name, "recall": rec, "precision": prec}))
+pd.concat(points).round(4).to_csv(res_dir / "pr_curves.csv", index=False)
 pd.DataFrame(
     {
         "metric": [

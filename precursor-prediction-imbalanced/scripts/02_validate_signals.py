@@ -179,3 +179,18 @@ pd.DataFrame(
         "value": [peak, baseline, std_in, std_out, *means, *severe_rate],
     }
 ).round(4).to_csv(res_dir / "signal_validation.csv", index=False)
+
+# 10의 fig1, fig2용 상대일별 값. W3는 -30일부터만
+pd.DataFrame(
+    {
+        "usage_std_severe": np.nanstd(u1_severe_n, axis=0),
+        "usage_std_control": np.nanstd(u1_control_n, axis=0),
+        "usage_mean_severe": np.nanmean(u1_severe_n, axis=0),
+        "usage_mean_control": np.nanmean(u1_control_n, axis=0),
+    },
+    index=rel_wide,
+).join(
+    pd.DataFrame(
+        {"w3_severe": np.nanmean(w3_severe, axis=0), "w3_control": np.nanmean(w3_control, axis=0)}, index=rel_days
+    )
+).rename_axis("rel_day").round(4).to_csv(res_dir / "event_aligned.csv")

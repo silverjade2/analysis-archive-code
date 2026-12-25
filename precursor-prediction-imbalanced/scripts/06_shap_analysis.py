@@ -93,6 +93,11 @@ res_dir.mkdir(parents=True, exist_ok=True)
 ranking.rename("mean_abs_shap").rename_axis("feature").reset_index().assign(rank=lambda d: d.index + 1).round(4).to_csv(
     res_dir / "shap_ranking.csv", index=False
 )
+# 10의 fig5, fig6용 행별 SHAP. 상위 7개와 22위 w3_cnt_7d만, feature 값은 features.csv에서 붙임
+shown = [*ranking.index[:7], "w3_cnt_7d"]
+test[["device_id", "day"]].join(pd.DataFrame(shap_values, index=test.index, columns=feature_cols)[shown]).round(
+    3
+).to_csv(res_dir / "shap_test_rows.csv", index=False)
 pd.DataFrame(
     {"metric": ["pr_auc_full", "pr_auc_no_w7", "diff"], "value": [pr_full, pr_ablated, pr_ablated - pr_full]}
 ).round(4).to_csv(res_dir / "ablation_w7.csv", index=False)
