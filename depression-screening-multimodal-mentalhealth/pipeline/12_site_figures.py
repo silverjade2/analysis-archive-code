@@ -1,317 +1,300 @@
-"""사이트용 그림 8장. 값은 11과 같은 CSV. 예외는 fig5 PCA 좌표 (같은 feature, seed로 재계산)"""
+"""사이트용 그림 9장. 값은 outputs/results CSV
+
+CSV에 없어 여기서 계산하는 값
+- fig5 "우연만으로" 선. 무관한 feature의 화자 η² 기댓값 (참가자 수 - 1) / (녹음 수 - 1)
+- fig6 텍스트 모델의 참가자 점수 (OOF 확률을 free-speech 5과제에서 평균)
+- fig8 "환자군이면 우울" 규칙의 AUC (그룹 x 라벨 교차표 네 칸)
+"""
 
 import _path  # noqa: F401
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from config import DATA, EMOTIONS, PHQ_CUTOFF, RESULTS, SEED, TASK_KO, TASKS
-from evalutil import load_recordings
-from matplotlib.patches import Patch
-from sitestyle import BLUE, DARK, GRAY, LIGHT, LIGHT_BLUE, MUTED, RED, SEQUENTIAL, save, setup
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import StandardScaler
+from config import DATA, NARRATIVE_TASKS, PHQ_CUTOFF, RESULTS, SEED, TASK_KO, TASKS
+from sitestyle import BLUE, DARK, GRAY, MUTED, RED, W, head, save, setup
 
 setup()
 R = RESULTS
+# 글 전체에서 같은 색. 우울 BLUE, 우울 아님 GRAY, 환자군인데 우울 아님(remission) RED
 
-coh = pd.read_csv(DATA / "participants.csv")
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [1.3, 1]})
-rng = np.random.default_rng(0)
-for gi, grp in enumerate(["control", "patient"]):
-    sub = coh[coh.group == grp]
-    x = gi + rng.uniform(-0.28, 0.28, len(sub))
-    ax1.scatter(x, sub.phq9, c=np.where(sub.phq9 >= PHQ_CUTOFF, RED, GRAY), s=8, alpha=0.5, lw=0)
-ax1.axhline(PHQ_CUTOFF, color=DARK, ls="--", lw=1)
-ax1.text(1.62, PHQ_CUTOFF, f"PHQ-9 = {PHQ_CUTOFF}\n라벨 cutoff", ha="left", va="center", fontsize=8.5, color=DARK)
-ax1.set_xlim(-0.55, 2.15)
-ax1.set_xticks([0, 1])
-ax1.set_xticklabels(["대조군", "환자군"])
-ax1.set_ylabel("PHQ-9")
-ax1.set_title("그룹별 PHQ-9 분포")
+
+# ---- fig1
+hist = pd.read_csv(R / "eda_phq9_hist.csv")
 ct = pd.read_csv(R / "eda_group_by_label.csv").set_index("group")
-cats = ["대조군\n(우울 아님)", "대조군\n(우울)", "환자군\n(우울 아님)", "환자군\n(우울)"]
-vals = [
-    ct.loc["control", "not_depressed"],
-    ct.loc["control", "depressed"],
-    ct.loc["patient", "not_depressed"],
-    ct.loc["patient", "depressed"],
-]
-bars = ax2.bar(cats, vals, color=[GRAY, RED, GRAY, RED])
-for b, v in zip(bars, vals):
-    ax2.text(b.get_x() + b.get_width() / 2, v + 8, str(int(v)), ha="center", fontsize=9, color=DARK)
-ax2.set_title("그룹 × 라벨 교차표")
-ax2.set_ylabel("참가자 수")
-ax2.tick_params(axis="x", labelsize=8)
-fig.tight_layout()
+fig, axes = plt.subplots(2, 1, figsize=(W, 4.4), sharex=True, sharey=True)
+for ax, grp, name in zip(axes, ["control", "patient"], ["대조군", "환자군"]):
+    h = hist[hist.group == grp]
+    low = RED if grp == "patient" else GRAY
+    ax.bar(h.phq9, h.n, width=0.82, color=[BLUE if v >= PHQ_CUTOFF else low for v in h.phq9])
+    ax.axvline(PHQ_CUTOFF - 0.5, color=DARK, ls="--", lw=1)
+    below, above = ct.loc[grp, "not_depressed"], ct.loc[grp, "depressed"]
+    ax.text(9.1, 112, f"우울 아님 {below:,}명", ha="right", color=RED if grp == "patient" else DARK, weight="semibold")
+    ax.text(9.9, 112, f"우울 {above:,}명", ha="left", color=BLUE, weight="semibold")
+    head(ax, f"{name} {below + above:,}명", "점수별 사람 수")
+    ax.set_yticks([0, 50, 100])
+    ax.set_ylim(0, 135)
+axes[1].set_xticks([0, 5, 10, 15, 20, 25])
+axes[1].set_xlabel(f"PHQ-9 점수 (점선: 우울 라벨 기준 {PHQ_CUTOFF}점)")
 save(fig, "fig1_cohort")
 
-sc = pd.read_csv(R / "split_comparison.csv")
-
-
-def gv(split, model, col="par_auc_mean"):
-    return sc[(sc.split == split) & (sc.model == model)][col].iloc[0]
-
-
-models = [("text", "텍스트"), ("audio_gbm", "음성 GBM"), ("audio_knn", "음성 k-NN"), ("fusion", "융합")]
-fig, ax = plt.subplots(figsize=(9, 4.3))
-for i, (m, name) in enumerate(models[::-1]):
-    a, b = gv("recording_random", m), gv("participant", m)
-    ax.annotate("", xy=(b, i), xytext=(a, i), arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=2.5, mutation_scale=15))
-    ax.scatter([a], [i], color=BLUE, s=55, zorder=3, edgecolor="white", lw=1)
-    if a - b < 0.01:
-        ax.text(
-            a + 0.004,
-            i,
-            f"recording random {a:.3f} -> speaker-independent {b:.3f} (Δ{b - a:+.3f})",
-            ha="left",
-            va="center",
-            fontsize=8,
-            color=DARK,
-        )
-    else:
-        ax.text(a + 0.002, i + 0.26, f"recording random {a:.3f}", ha="left", fontsize=8, color=MUTED)
-        ax.text(
-            b - 0.002, i + 0.26, f"speaker-independent {b:.3f}  (Δ{b - a:+.3f})", ha="right", fontsize=8, color=DARK
-        )
-    ax.text(0.813, i, name, va="center", ha="left", fontsize=10, color=DARK)
-sp = gv("recording_random", "speaker_prior")
-ax.axvline(sp, color=MUTED, ls=":", lw=1)
-ax.text(sp, 3.6, f"speaker-lookup baseline {sp:.2f}", ha="right", fontsize=8, color=MUTED)
-ax.set_ylim(-0.5, 3.9)
-ax.set_xlim(0.81, 1.02)
-ax.set_yticks([])
+# ---- fig2
+sc = pd.read_csv(R / "split_comparison.csv").set_index(["split", "model"]).par_auc_mean
+rows = [("audio_knn", "음성 k-NN"), ("audio_gbm", "음성 GBM"), ("fusion", "융합"), ("text", "텍스트")]
+fig, ax = plt.subplots(figsize=(W, 3.5))
+for y, (m, name) in enumerate(rows):
+    mixed, fair = sc["recording_random", m], sc["participant", m]
+    c = RED if m == "audio_knn" else BLUE
+    ax.plot([fair, mixed], [y, y], color=c, lw=5, alpha=0.3, solid_capstyle="butt", zorder=1)
+    ax.scatter([mixed], [y], s=80, facecolor="white", edgecolor=c, lw=1.8, zorder=2)
+    ax.scatter([fair], [y], s=80, color=c, zorder=3)
+    ax.text(fair - 0.004, y, f"{fair:.3f}", ha="right", va="center", color=c, weight="semibold")
+    ax.text(mixed + 0.004, y, f"{mixed:.3f}", ha="left", va="center", color=MUTED)
+    ax.text(1.034, y, f"−{mixed - fair:.3f}", ha="right", va="center", color=c, weight="semibold", fontsize=12)
+fair, mixed = sc["participant", "audio_knn"], sc["recording_random", "audio_knn"]
+ax.text(fair, -0.42, "사람을 먼저 나눔", ha="center", va="bottom", color=RED)
+ax.text(mixed, -0.42, "녹음을 섞어 나눔", ha="center", va="bottom", color=MUTED)
+ax.text(1.034, -0.42, "내려간 폭", ha="right", va="bottom", color=MUTED)
+prior = sc["recording_random", "speaker_prior"]
+ax.plot([prior, prior], [-0.3, 3.4], color=MUTED, ls=":", lw=1.2)
+ax.text(prior - 0.003, 3.4, "누가 말했는지만 알 때 1.000", ha="right", va="center", color=MUTED)
+ax.set_yticks(range(4), [n for _, n in rows], fontsize=11)
+ax.set_ylim(3.65, -0.8)
+ax.set_xlim(0.82, 1.036)
+ax.set_xticks([0.85, 0.9, 0.95, 1.0])
+ax.tick_params(axis="y", length=0)
 ax.spines["left"].set_visible(False)
-ax.set_xlabel("참가자 단위 AUC")
-ax.set_title("분할 방식에 따른 참가자 단위 AUC (seed 3개 평균)")
-fig.tight_layout()
+ax.set_xlabel("참가자 단위 AUC (seed 3개 평균)")
 save(fig, "fig2_split_leakage")
 
-ta = pd.read_csv(R / "task_ablation.csv")
-piv = ta.pivot_table(index="task_ko", columns="model", values="auc").reindex([TASK_KO[t] for t in TASKS])[
-    ["text", "audio", "fusion"]
-]
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios": [1.5, 1]})
-im = ax1.imshow(piv.values, cmap=SEQUENTIAL, vmin=0.5, vmax=0.9, aspect="auto")
-ax1.set_xticks(range(3))
-ax1.set_xticklabels(["텍스트", "음성", "융합"])
-ax1.set_yticks(range(len(piv)))
-ax1.set_yticklabels(piv.index, fontsize=9)
-for i in range(len(piv)):
-    for j in range(3):
-        v = piv.values[i, j]
-        ax1.text(
-            j,
-            i,
-            "-" if (j == 0 and v == 0.5) else f"{v:.2f}",
-            ha="center",
-            va="center",
-            fontsize=8.5,
-            color="white" if v > 0.72 else DARK,
-        )
-ax1.set_title("과제 × modality AUC (speaker-independent, 단일 과제)")
-ax1.spines[["top", "right", "left", "bottom"]].set_visible(False)
-plt.colorbar(im, ax=ax1, fraction=0.046, pad=0.03)
-agg = pd.read_csv(R / "task_aggregation.csv")
-names = {
-    "all_8_tasks": "8과제 전체",
-    "narrative_5": "free-speech 5과제",
-    "memory_2": "기억 2과제",
-    "fixed_text_3": "read-speech 3과제",
-}
-agg = agg.set_index("aggregation").reindex(["all_8_tasks", "narrative_5", "memory_2", "fixed_text_3"])
-ax2.barh([names[i] for i in agg.index][::-1], agg.par_auc[::-1], color=[BLUE, BLUE, BLUE, GRAY][::-1])
-for i, v in enumerate(agg.par_auc[::-1]):
-    ax2.text(v - 0.01, i, f"{v:.3f}", ha="right", va="center", color="white", fontsize=9)
-ax2.set_xlim(0.5, 0.97)
-ax2.set_xlabel("참가자 단위 AUC")
-ax2.set_title("집계 범위별 AUC (융합, speaker-independent)")
-fig.tight_layout()
+# ---- fig3
+ta = pd.read_csv(R / "task_ablation.csv").pivot(index="task", columns="model", values="auc")
+fig, ax = plt.subplots(figsize=(W, 4.6))
+pos = {t: i + (0.9 if i >= len(NARRATIVE_TASKS) else 0) for i, t in enumerate(TASKS)}
+for t, y in pos.items():
+    r = ta.loc[t]
+    speech = t in NARRATIVE_TASKS
+    ax.scatter([r.audio], [y], s=70, color=GRAY, zorder=2)
+    ax.text(r.audio - 0.0045, y, f"{r.audio:.2f}", ha="right", va="center", color="#52525b")
+    ax.scatter([r.fusion], [y], s=150, facecolor="none", edgecolor=DARK, lw=1.4, zorder=3)
+    if speech:
+        ax.scatter([r.text], [y], s=70, color=BLUE, zorder=2)
+        ax.text(r.text + 0.0045, y, f"{r.text:.2f}", ha="left", va="center", color=BLUE, weight="semibold")
+        ax.text(r.fusion + 0.006, y, f"{r.fusion:.2f}", ha="left", va="center", color=DARK)
+    else:
+        ax.text(0.755, y, "텍스트 없음 (모두 같은 문장)", ha="left", va="center", color=RED)
+first = ta.loc[TASKS[0]]
+for v, name, c in [(first.audio, "음성", "#52525b"), (first.text, "텍스트", BLUE), (first.fusion, "융합", DARK)]:
+    ax.text(v, -0.38, name, ha="center", va="bottom", color=c, weight="semibold")
+ax.set_yticks(list(pos.values()), [TASK_KO[t] for t in pos])
+ax.set_ylim(8.4, -1.7)
+ax.set_xlim(0.7, 0.88)
+ax.text(0.7, -1.15, "자기 말로 하는 과제 (free-speech)", ha="left", va="center", color=DARK, weight="semibold")
+ax.text(0.7, 5.12, "정해진 문장을 읽는 과제 (read-speech)", ha="left", va="center", color=DARK, weight="semibold")
+ax.tick_params(axis="y", length=0)
+ax.spines["left"].set_visible(False)
+ax.set_xticks([0.7, 0.75, 0.8, 0.85])
+ax.set_xlabel("과제 하나로 학습한 AUC (무작위 0.5, 사람을 먼저 나눔)")
 save(fig, "fig3_task_modality")
 
+# ---- fig4
 ld = pd.read_csv(R / "label_definition_comparison.csv")
 q = pd.read_csv(R / "label_definition_prob_quantiles.csv")
-fig, axes = plt.subplots(1, 2, figsize=(11, 4.3), sharey=True)
+mean = ld[ld.tokens == "full"].set_index("trained_on")
 groups = [
-    ("control", 0, "대조군, 우울 아님"),
-    ("patient", 0, "환자군, 우울 아님\n(remission)"),
-    ("patient", 1, "환자군, 우울"),
+    ("control", 0, "대조군, 우울 아님", GRAY, "mean_prob_control_not_depressed"),
+    ("patient", 0, "환자군, 우울 아님\n(remission)", RED, "mean_prob_patient_not_depressed"),
+    ("patient", 1, "환자군, 우울", BLUE, "mean_prob_patient_depressed"),
 ]
-for ax, trained, title in [(axes[0], "group_label", "환자군 여부로 학습"), (axes[1], "phq_label", "PHQ-9 라벨로 학습")]:
-    for i, (g, lab, name) in enumerate(groups):
-        sub = q[(q.trained_on == trained) & (q.group == g) & (q.label_depressed == lab)].sort_values("quantile")
-        col = RED if lab == 1 else (GRAY if g == "control" else BLUE)
-        ax.plot([i, i], [sub.prob.iloc[0], sub.prob.iloc[-1]], color=col, lw=1.2, zorder=1)
-        ax.scatter([i] * len(sub), sub.prob, color=col, s=[20, 35, 60, 35, 20], zorder=2)
-        med = sub[sub["quantile"] == 0.5].prob.iloc[0]
-        ax.scatter([i], [med], color=col, s=90, edgecolor="white", lw=1.5, zorder=3)
-        ax.text(i, -0.06, name, ha="center", fontsize=8.5, color=DARK)
-    ax.axhline(0.5, color=DARK, ls="--", lw=0.8)
-    ax.set_xlim(-0.5, 2.5)
-    ax.set_ylim(-0.12, 1.0)
-    ax.set_xticks([])
-    ax.set_title(title)
-    ax.spines["bottom"].set_visible(False)
-axes[0].set_ylabel("우울 예측 확률 (분위 10, 25, 50, 75, 90)")
-pnd_g = ld[(ld.trained_on == "group_label") & (ld.tokens == "full")].mean_prob_patient_not_depressed.iloc[0]
-pnd_p = ld[(ld.trained_on == "phq_label") & (ld.tokens == "full")].mean_prob_patient_not_depressed.iloc[0]
-axes[0].text(1, 0.92, f"remission 환자 평균 {pnd_g:.2f}", ha="center", fontsize=8, color=BLUE)
-axes[1].text(1, 0.92, f"remission 환자 평균 {pnd_p:.2f}", ha="center", fontsize=8, color=BLUE)
-fig.tight_layout()
+fig, axes = plt.subplots(2, 1, figsize=(W, 4.9), sharex=True, sharey=True)
+for ax, trained, title in zip(
+    axes, ["group_label", "phq_label"], ["환자군 여부로 학습한 모델", "PHQ-9 라벨로 학습한 모델"]
+):
+    ax.axvline(0.5, color=MUTED, ls="--", lw=1, zorder=0)
+    for y, (g, lab, _, c, col) in enumerate(groups):
+        p = q[(q.trained_on == trained) & (q.group == g) & (q.label_depressed == lab)].set_index("quantile").prob
+        ax.plot([p[0.1], p[0.9]], [y, y], color=c, lw=1.6, zorder=1)
+        ax.plot([p[0.25], p[0.75]], [y, y], color=c, lw=11, solid_capstyle="butt", zorder=2)
+        ax.scatter([p[0.5]], [y], s=34, color="white", edgecolor=DARK, lw=1, zorder=3)
+        ax.text(
+            1.1,
+            y,
+            f"{mean.loc[trained, col]:.2f}",
+            ha="right",
+            va="center",
+            fontsize=12,
+            color=DARK if c == GRAY else c,
+            weight="semibold",
+        )
+    ax.text(1.1, -0.72, "평균", ha="right", va="center", color=MUTED)
+    ax.set_title(title, pad=6)
+    ax.set_yticks(range(3), [g[2] for g in groups])
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    ax.set_ylim(2.6, -1.0)
+axes[1].set_xlim(0, 1.1)
+axes[1].set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+axes[1].set_xlabel("녹음마다 매긴 우울 확률 (흰 점 중앙값, 굵은 막대 25 ~ 75%, 가는 선 10 ~ 90%)")
 save(fig, "fig4_label_definition")
 
-df = load_recordings()
-top_spk = df.participant_id.unique()[:25]
-sub = df[df.participant_id.isin(top_spk)]
-TIMBRE = ["f0_mean"] + [f"mfcc{i}" for i in range(1, 7)]
-sc0 = StandardScaler().fit(df[TIMBRE])
-Zt = PCA(2, random_state=SEED).fit(sc0.transform(df[TIMBRE]))
-P = Zt.transform(sc0.transform(sub[TIMBRE]))
-ev = Zt.explained_variance_ratio_
-fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharex=True, sharey=True)
-palette = dict(zip(top_spk, list(plt.cm.tab20.colors) + list(plt.cm.tab20b.colors)))
-axes[0].scatter(P[:, 0], P[:, 1], c=[palette[s] for s in sub.participant_id], s=12, alpha=0.7, lw=0)
-axes[0].set_title("음색 계열 feature PCA, 참가자별 색 (25명 × 8건)")
-axes[1].scatter(P[:, 0], P[:, 1], c=[RED if v else GRAY for v in sub.label_depressed], s=12, alpha=0.6, lw=0)
-axes[1].set_title("같은 점, 우울 라벨별 색")
-va = pd.read_csv(R / "eda_audio_variance_decomposition.csv")
-axes[1].text(
-    0.03,
-    0.03,
-    f"화자 η² 최대 {va.eta2_speaker.max():.2f}\n라벨 η² 최대 {va.eta2_label.max():.2f}",
-    transform=axes[1].transAxes,
-    fontsize=8,
-    va="bottom",
-    color=DARK,
-    bbox=dict(boxstyle="round", fc="white", ec=LIGHT),
-)
-for ax in axes:
-    ax.set_xlabel(f"PC1 ({ev[0]:.0%})")
-axes[0].set_ylabel(f"PC2 ({ev[1]:.0%})")
-fig.tight_layout()
-save(fig, "fig5_audio_pca")
+# ---- fig5
+va = pd.read_csv(R / "eda_audio_variance_decomposition.csv").set_index("feature")
+mfcc = [f"mfcc{i}" for i in range(1, 7)]
+va.loc["mfcc"] = va.loc[mfcc].mean()  # 여섯 개가 0.93 ~ 0.94라 한 줄로
+va = va.drop(index=mfcc).sort_values("eta2_speaker", ascending=False)
+NAME = {
+    "mfcc": "MFCC 1 ~ 6 (평균)",
+    "f0_mean": "f0 평균",
+    "f0_sd": "f0 변동",
+    "f0_range": "f0 범위",
+    "loudness_mean": "음량 평균",
+    "loudness_sd": "음량 변동",
+    "hnr": "HNR",
+    "speech_rate": "말속도",
+    "pause_ratio": "쉼 비율",
+    "mean_pause": "쉼 길이",
+    "voiced_ratio": "유성음 비율",
+    "spectral_flux": "spectral flux",
+    "duration_sec": "녹음 길이",
+}
+n_p = ct.to_numpy().sum()
+chance = (n_p - 1) / (n_p * len(TASKS) - 1)
+fig, ax = plt.subplots(figsize=(W, 5.0))
+for y, (f, r) in enumerate(va.iterrows()):
+    ax.plot([r.eta2_label, r.eta2_speaker], [y, y], color=GRAY, lw=1.4, alpha=0.7, zorder=1)
+    ax.scatter([r.eta2_label], [y], s=48, facecolor="white", edgecolor=BLUE, lw=1.6, zorder=3)
+    ax.scatter([r.eta2_speaker], [y], s=56, color=RED, zorder=3)
+    ax.text(r.eta2_speaker + 0.02, y, f"{r.eta2_speaker:.0%}", va="center", color=RED)
+top = va.iloc[0]
+ax.text(top.eta2_speaker, -0.6, "누가 말했는가", ha="center", va="bottom", color=RED, weight="semibold")
+ax.text(-0.01, -0.6, "우울 라벨", ha="left", va="bottom", color=BLUE, weight="semibold")
+ax.plot([chance, chance], [-0.3, len(va) - 0.1], color=MUTED, ls=":", lw=1.2, zorder=0)
+ax.text(chance + 0.012, len(va) + 0.1, f"우연만으로 {chance:.0%}", va="center", color=MUTED)
+ax.set_yticks(range(len(va)), [NAME.get(f, f) for f in va.index])
+ax.tick_params(axis="y", length=0)
+ax.spines["left"].set_visible(False)
+ax.set_ylim(len(va) + 0.6, -1.5)
+ax.set_xlim(-0.02, 1.06)
+ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0], ["0%", "25%", "50%", "75%", "100%"])
+ax.set_xlabel("feature 분산 중 설명하는 비율 (η²)")
+save(fig, "fig5_audio_variance")
 
-cm = pd.read_csv(R / "emotion_confusion.csv", index_col=0)
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios": [1.1, 1]})
-cmn = cm.div(cm.sum(1), axis=0)
-ax1.imshow(cmn.values, cmap=SEQUENTIAL, vmin=0, vmax=1)
-ax1.set_xticks(range(len(EMOTIONS)))
-ax1.set_xticklabels(EMOTIONS, fontsize=9)
-ax1.set_yticks(range(len(EMOTIONS)))
-ax1.set_yticklabels(EMOTIONS, fontsize=9)
-for i in range(len(EMOTIONS)):
-    for j in range(len(EMOTIONS)):
-        v = cmn.values[i, j]
-        if v > 0.02:
-            ax1.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=7.5, color="white" if v > 0.45 else DARK)
-ax1.set_xlabel("예측")
-ax1.set_ylabel("실제")
-ax1.set_title("감정 분류 confusion matrix (행 정규화)")
-ax1.spines[["top", "right", "left", "bottom"]].set_visible(False)
-ps = pd.read_csv(R / "emotion_transfer_participant_scores.csv")
-ax2.scatter(ps.phq, ps.neg, c=[RED if v else GRAY for v in ps.y], s=10, alpha=0.5, lw=0)
-z = np.polyfit(ps.phq, ps.neg, 1)
-xs = np.array([ps.phq.min(), ps.phq.max()])
-ax2.plot(xs, z[0] * xs + z[1], color=DARK, lw=1.5)
+# ---- fig6
+emo = pd.read_csv(R / "emotion_transfer_participant_scores.csv")
+oof = pd.read_csv(R / "split_comparison_oof_seed0.csv", usecols=["recording_id", "participant__text"])
+oof[["participant_id", "task"]] = oof.recording_id.str.split("_", n=1, expand=True)
+txt = oof[oof.task.isin(NARRATIVE_TASKS)].groupby("participant_id").participant__text.mean().rename("p").reset_index()
+txt = txt.merge(pd.read_csv(DATA / "participants.csv")[["participant_id", "label_depressed"]], on="participant_id")
 tr = pd.read_csv(R / "emotion_transfer.csv")
-tr_p = tr[(tr.signal.str.contains("transfer")) & (tr.level == "participant")]
-ax2.set_xlabel("PHQ-9")
-ax2.set_ylabel("감정 모델의 부정 정서 점수\nP(슬픔)+P(불안)+P(상처)")
-ax2.set_title(f"transfer 점수와 PHQ-9 (Spearman {tr_p.spearman_phq.iloc[0]:.2f}, 참가자 AUC {tr_p.auc.iloc[0]:.2f})")
-fig.tight_layout()
+auc = tr[tr.level == "participant"].auc.tolist()
+fig, axes = plt.subplots(2, 1, figsize=(W, 4.8), sharex=True, sharey=True)
+bins = np.arange(0.1, 0.9001, 0.025)
+for ax, v, y, name, a, at in [
+    (axes[0], emo.neg, emo.y, "감정 모델의 부정 정서 점수", auc[0], [(0.45, 10.5, "right"), (0.71, 10.5, "left")]),
+    (
+        axes[1],
+        txt.p,
+        txt.label_depressed,
+        "같은 발화로 직접 학습한 텍스트 모델",
+        auc[1],
+        [(0.3, 9, "center"), (0.7, 9.6, "center")],
+    ),
+]:
+    for lab, c, word in [(0, GRAY, "우울 아님"), (1, BLUE, "우울")]:
+        g = v[y == lab]
+        w = np.full(len(g), 100 / len(g))
+        ax.hist(g, bins=bins, weights=w, color=c, alpha=0.55)
+        ax.hist(g, bins=bins, weights=w, histtype="step", color=c, lw=1.4)
+        tx, ty, ha = at[lab]
+        ax.text(tx, ty, f"{word} {len(g):,}명", ha=ha, color=c if lab else "#52525b", weight="semibold")
+    head(ax, name, "집단 안 비율")
+    ax.text(1.0, 0.84, f"AUC {a:.2f}", transform=ax.transAxes, ha="right", fontsize=14, color=DARK, weight="semibold")
+    ax.set_yticks([0, 5, 10], ["0%", "5%", "10%"])
+axes[0].set_xlim(0.08, 0.96)
+axes[0].set_ylim(0, 15)
+axes[1].set_xlabel("참가자별 점수 (0 ~ 1)")
 save(fig, "fig6_emotion")
 
+# ---- fig7
 tf = pd.read_csv(R / "top_features_phq_label_kinds.csv")
 tf = tf[tf.coef > 0].copy()
-
-
-def stem(f):
-    return " ".join(t.split("/")[0] for t in f.split())
-
-
-tf["label"] = tf.feature.map(stem)
-tf = tf.drop_duplicates("label").head(14)
-KC = {"머뭇거림": GRAY, "치료맥락": RED, "증상": BLUE, "무쾌감/무망": DARK, "긍정회상": LIGHT_BLUE, "기타": MUTED}
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"width_ratios": [1.5, 1]})
-ax1.barh(range(len(tf))[::-1], tf.coef, color=[KC.get(k, MUTED) for k in tf.kind])
-ax1.set_yticks(range(len(tf))[::-1])
-ax1.set_yticklabels(tf.label, fontsize=9)
-ax1.set_xlabel("logistic regression 계수 (우울 방향)")
-ax1.set_title("PHQ-9 라벨 텍스트 모델의 상위 feature")
-seen = list(dict.fromkeys(tf.kind))
-ax1.legend(handles=[Patch(color=KC.get(k, MUTED), label=k) for k in seen], fontsize=8, loc="lower right")
-pairs = [
-    (
-        "환자군 라벨",
-        ld[(ld.trained_on == "group_label") & (ld.tokens == "full")].par_auc_vs_phq.iloc[0],
-        ld[(ld.trained_on == "group_label") & (ld.tokens == "treatment_masked")].par_auc_vs_phq.iloc[0],
-    ),
-    (
-        "PHQ-9 라벨",
-        ld[(ld.trained_on == "phq_label") & (ld.tokens == "full")].par_auc_vs_phq.iloc[0],
-        ld[(ld.trained_on == "phq_label") & (ld.tokens == "treatment_masked")].par_auc_vs_phq.iloc[0],
-    ),
-]
-for i, (name, full, masked) in enumerate(pairs[::-1]):
-    ax2.plot([full, masked], [i, i], color=GRAY, lw=2, zorder=1)
-    ax2.scatter([full], [i], color=RED, s=90, zorder=2, label="원본" if i == 0 else None)
-    ax2.scatter([masked], [i], color=BLUE, s=90, zorder=2, label="치료어 마스킹" if i == 0 else None)
-    ax2.text(full - 0.002, i, f"{full:.3f}", ha="right", va="center", fontsize=8, color=RED)
-    ax2.text(masked + 0.002, i, f"{masked:.3f}", ha="left", va="center", fontsize=8, color=BLUE)
-ax2.set_yticks(range(2))
-ax2.set_yticklabels([p[0] for p in pairs[::-1]])
-ax2.set_xlabel("PHQ-9 기준 참가자 AUC")
-ax2.set_title("치료 어휘 마스킹 전후")
-ax2.legend(fontsize=8, loc="lower center")
-ax2.set_xlim(0.865, 0.955)
-ax2.set_ylim(-0.6, 1.6)
-fig.tight_layout()
+tf["label"] = [" ".join(t.split("/")[0] for t in f.split()) for f in tf.feature]
+tf = tf.drop_duplicates("label").head(14).reset_index(drop=True)
+care = tf.kind == "치료맥락"
+fig, ax = plt.subplots(figsize=(W, 4.4))
+ax.barh(tf.index, tf.coef, height=0.72, color=np.where(care, RED, GRAY))
+for i, r in tf.iterrows():
+    ax.text(r.coef + 0.02, i, f"{r.coef:.2f}", va="center", color=RED if care[i] else "#52525b")
+ax.set_yticks(tf.index, tf.label, fontsize=10.5)
+for lab, c in zip(ax.get_yticklabels(), care):
+    lab.set_color(RED if c else "#52525b")
+ax.invert_yaxis()
+ax.tick_params(axis="y", length=0)
+ax.set_xlim(0, 2.15)
+ax.set_xticks([])
+ax.spines["bottom"].set_visible(False)
+ax.text(2.15, 11.2, "치료 어휘", ha="right", color=RED, weight="semibold", fontsize=12)
+ax.text(2.15, 12.2, "그 밖의 형태소", ha="right", color="#52525b", weight="semibold", fontsize=12)
+head(ax, "", "우울 쪽 계수 (logistic regression)")
 save(fig, "fig7_text_features")
 
+# ---- fig8
 sg = pd.read_csv(R / "subgroup_auc.csv")
-sg = sg[sg.model == "fusion"]
-order = [
-    ("all", "all", "전체"),
-    ("subgroup_employed", "직장인", "직장인"),
-    ("subgroup_employed", "비직장인", "비직장인"),
-    ("sex", "F", "여성"),
-    ("sex", "M", "남성"),
-    ("group", "patient", "환자군 내"),
-    ("group", "control", "대조군 내"),
+sg = sg[sg.model == "fusion"].set_index("subgroup")
+seeds = pd.read_csv(R / "split_comparison_by_seed.csv")
+rec_auc = seeds[(seeds.seed == SEED) & (seeds.split == "participant") & (seeds.model == "fusion")].rec_auc.iloc[0]
+share = ct.loc["patient"] / ct.sum()
+rule_auc = (1 + share.depressed - share.not_depressed) / 2
+rows = [
+    (0, "all", "전체 (녹음 8건 평균)", DARK),
+    (1.5, "patient", "환자군 안에서만", RED),
+    (2.5, "control", "대조군 안에서만", RED),
+    (4, "직장인", "직장인", BLUE),
+    (5, "비직장인", "비직장인", BLUE),
+    (6, "F", "여성", BLUE),
+    (7, "M", "남성", BLUE),
 ]
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.4))
-rows_ = []
-for dim, s, name in order:
-    r = sg[(sg.dimension == dim) & (sg.subgroup == s)]
-    if len(r):
-        rows_.append((name, r.auc.iloc[0], r.ci_low.iloc[0], r.ci_high.iloc[0], int(r.n.iloc[0])))
-for i, (name, a, lo, hi, n) in enumerate(rows_[::-1]):
-    ax1.plot([lo, hi], [i, i], color=DARK, lw=1.5)
-    ax1.scatter([a], [i], color=BLUE, s=70, zorder=3)
-    ax1.text(hi + 0.004, i, f"{a:.2f}", va="center", fontsize=8, color=DARK)
-    ax1.text(0.79, i, f"{name} (n={n:,})", va="center", ha="left", fontsize=9, color=DARK)
-ax1.axvline(sg[sg.subgroup == "all"].auc.iloc[0], color=GRAY, ls="--", lw=1)
-ax1.set_xlim(0.79, 1.0)
-ax1.set_ylim(-0.5, len(rows_) - 0.5)
-ax1.set_yticks([])
-ax1.spines["left"].set_visible(False)
-ax1.set_xlabel("참가자 단위 AUC (95% CI)")
-ax1.set_title("융합 모델 하위군 AUC")
+fig, ax = plt.subplots(figsize=(W, 4.6))
+total = sg.loc["all"].auc
+ax.plot([total, total], [0, 9.9], color=GRAY, ls="--", lw=1, zorder=0)
+for y, key, _, c in rows:
+    r = sg.loc[key]
+    ax.plot([r.ci_low, r.ci_high], [y, y], color=c, lw=2, zorder=1)
+    ax.scatter([r.auc], [y], s=70, color=c, zorder=2)
+    ax.text(0.985, y, f"{r.auc:.3f}", ha="right", va="center", color=c, weight="semibold")
+    ax.text(1.02, y, f"{int(r.n):,}명", ha="right", va="center", color=MUTED)
+extra = [
+    (8.5, rec_auc, "전체 (녹음 한 건씩)", "16,000건"),
+    (9.5, rule_auc, "모델 없이 환자군이면 우울", "2,000명"),
+]
+for y, v, _, n in extra:
+    ax.scatter([v], [y], s=70, facecolor="white", edgecolor=DARK, lw=1.6, zorder=2)
+    ax.text(0.985, y, f"{v:.3f}", ha="right", va="center", color=DARK, weight="semibold")
+    ax.text(1.02, y, n, ha="right", va="center", color=MUTED)
+ax.set_yticks([r[0] for r in rows] + [e[0] for e in extra], [r[2] for r in rows] + [e[2] for e in extra])
+ax.tick_params(axis="y", length=0)
+ax.spines["left"].set_visible(False)
+ax.set_ylim(10.1, -0.7)
+ax.set_xlim(0.8, 1.02)
+ax.set_xticks([0.8, 0.85, 0.9, 0.95])
+ax.set_xlabel("AUC (가로선 95% CI, 무작위 0.5)")
+save(fig, "fig8_subgroup_auc")
+
+# ---- fig9
 cal = pd.read_csv(R / "calibration_deciles.csv")
-ax2.plot([0, 1], [0, 1], color=GRAY, ls="--", lw=1)
-ax2.plot(cal.mean_pred, cal.observed, color=BLUE, marker="o", ms=6)
-for _, r in cal.iterrows():
-    ax2.annotate(
-        f"{r.mean_phq:.0f}",
-        (r.mean_pred, r.observed),
-        fontsize=7,
-        color=DARK,
-        xytext=(3, -8),
-        textcoords="offset points",
-    )
-ax2.set_xlabel("예측 확률 (10분위 평균)")
-ax2.set_ylabel("실제 우울 비율")
-ax2.set_title("calibration (숫자는 분위 평균 PHQ-9)")
-ax2.set_xlim(0, 1)
-ax2.set_ylim(0, 1)
-fig.tight_layout()
-save(fig, "fig8_subgroup_calibration")
+fig, ax = plt.subplots(figsize=(W, 4.3))
+ax.plot([0, 1], [0, 1], color=MUTED, ls="--", lw=1)
+ax.plot(cal.mean_pred, cal.observed, color=BLUE, lw=2, marker="o", ms=7)
+ax.text(0.93, 0.86, "예측 = 실제", ha="left", va="center", color=MUTED)
+ax.text(0.48, 0.78, "실제가 예측보다 높음", ha="right", va="center", color=DARK)
+ax.text(0.36, 0.09, "실제가 예측보다 낮음", ha="left", va="center", color=DARK)
+for i, dy in [(0, -0.09), (9, 0.06)]:
+    r = cal.iloc[i]
+    side = "하위" if i == 0 else "상위"
+    ax.text(r.mean_pred, r.observed + dy, f"{side} 10%, PHQ-9 평균 {r.mean_phq:.1f}", ha="center", color=BLUE)
+ax.set_xlim(0, 1.08)
+ax.set_ylim(-0.14, 1.13)
+ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0], ["0%", "25%", "50%", "75%", "100%"])
+ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+head(ax, "", "실제 우울 비율")
+ax.set_xlabel(f"예측 확률 평균 (확률 순서로 10묶음, 묶음마다 {cal.n.iloc[0]}명)")
+save(fig, "fig9_calibration")

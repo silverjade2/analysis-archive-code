@@ -37,7 +37,7 @@ Python 3.14.6, numpy 2.4.4, pandas 3.0.2, scikit-learn 1.8.0, scipy 1.17.1, matp
 | 09 | 감정 분류기 성능과 스크리닝 transfer | `emotion_*.csv` |
 | 10 | 상위 feature 유형, 하위군 AUC(bootstrap CI), calibration | `subgroup_auc.csv`, `calibration_deciles.csv` |
 | 11 | 원본 톤 그림 8장 | `outputs/figures/*.png` |
-| 12 | 같은 8장 사이트 톤 (`sitestyle.py`, CSV만 읽음) | `outputs/figures/site/*.webp` |
+| 12 | 사이트 글의 그림 9장 (`sitestyle.py`, CSV만 읽음) | `outputs/figures/site/*.webp` |
 | 13 | 위젯 데이터 | `split_comparison.json` |
 | 99 | leakage 점검, 상한 확인, 글에 쓸 숫자 manifest | `number_manifest.csv` |
 
