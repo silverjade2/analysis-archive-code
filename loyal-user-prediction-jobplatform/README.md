@@ -26,9 +26,9 @@ Python 3.14, numpy 2.5, pandas 3.0, scikit-learn 1.9, LightGBM 4.7, XGBoost 3.4,
 | 05 | 95/5 split 후 10-fold CV. LR, RF, XGBoost, LightGBM x v1_asis / v1_pref / v2_pref | `model_comparison.csv`, `importance_*.csv`, `fig4~5` |
 | 06 | 넛지 리스트 (비동의 상위 10%) 두 버전을 ground truth 동의 확률로 평가 | `oof_auc_vs_oracle.csv`, `nudge_list_*.csv`, `fig6` |
 | 07 | cutoff를 동의일 기준 -30일~+365일, snapshot으로 옮기며 AUC와 상위 feature 기록 | `cutoff_sweep.csv`, `cutoff_sweep.json` (사이트 `src/data/cutoff-sweep.json`) |
-| 08 | 그림 1~6 사이트 톤. fig4, fig5는 재설계 | `outputs/figures/site/fig1~6.webp` |
-| 09 | 그림 7~11 데이터. 동의 전후 로그인, 타임라인 12명, OOF 점수와 ROC, 분위와 사분면. 06과 assert 대조 | `login_around_consent.csv`, `oof_scores.csv`, `leakage_anatomy_summary.csv` 등 |
-| 10 | 09의 CSV만 읽어 그림 7~11 | `outputs/figures/site/fig7~11.webp` |
+| 08 | 사이트용 그림 1, 2, 3, 5, 6. fig3의 시즌 배수(시즌 안 최고 주 / 직전 4주 평균)만 여기서 집계 | `outputs/figures/site/fig1~3, fig5, fig6.webp` |
+| 09 | 그림 7, 8, 10, 11 데이터와 글에 적은 유저 12명의 로그인 수. 동의 전후 로그인, 타임라인 12명, OOF 점수와 ROC, 분위와 사분면. 06과 assert 대조 | `login_around_consent.csv`, `oof_scores.csv`, `leakage_anatomy_summary.csv` 등 |
+| 10 | 09의 CSV만 읽어 그림 7, 8, 10, 11 | `outputs/figures/site/fig7, fig8, fig10, fig11.webp` |
 
 `common.py`에 snapshot일 2023-06-23, 공채 시즌 4개, 원본 노트북 feature 32개(재현 목록에는 로그인 횟수가 들어 있음). `features.py`의 `build_features(cutoff)`는 유저별 cutoff일 이하 이벤트만 집계하고 v1, v2가 같이 쓴다. `sitestyle.py`는 voice, wellness 폴더에 같은 파일이 있고 depression 폴더 것은 SEQUENTIAL이 하나 더 있음. 한쪽 고치면 나머지도.
 

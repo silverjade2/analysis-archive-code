@@ -1,291 +1,173 @@
-"""사이트용 그림 1~6. 값은 data/, results/에서 읽음
+"""사이트용 그림 1, 2, 3, 5, 6. 값은 data/, results/에서 읽음
 
-02, 05, 06 그림과 같은 데이터. fig4는 oracle 기준선 dumbbell, fig5는 순위 bump chart로 재설계
+fig3의 시즌 배수는 logins.npz에서 집계. 시즌 안 가장 높은 주 / 시즌 직전 4주 평균
 """
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from common import DATA, RES, SEASONS, SERVICE_START, SNAPSHOT
-from matplotlib.lines import Line2D
-from sitestyle import BLUE, DARK, GRAY, LIGHT, MUTED, ORANGE, save, setup
+from sitestyle import BLUE, DARK, GRAY, LIGHT, MUTED, RED, W, head, save, setup
 
-# 글의 위젯과 같은 라벨 매핑
+# 색은 글 전체에서 같음. v1 RED, v2 BLUE, 동의한 유저 DARK, 비동의 GRAY
+# 글의 위젯과 같은 라벨
 NAMES = {
     "login_counts": "로그인 횟수 (6개월)",
     "days_since_last_login": "마지막 로그인 경과일",
     "user_cnt": "알림 응답 횟수",
     "total_apply_cnt": "전체 지원 횟수",
-    "apply_try_cnt": "지원 시도 횟수",
-    "apply_cnt": "지원 완료 횟수",
-    "company_cnt": "지원 기업 수",
-    "acc_apply_counts": "검사 응시 횟수",
-    "test_cnt": "지원 후 검사 횟수",
-    "complete_cnt": "전형 완료 횟수",
     "acca_t_score": "검사 점수",
-    "acca_grade": "검사 등급",
-    "mental_health_grade": "정서 등급",
     "pref_welfare_cnt": "복지 선호 개수",
     "pref_salary_default_yn": "연봉 기본값 여부",
     "marketing_consent_yn": "마케팅 수신 동의",
-    "join_year": "가입연도",
-    "join_month": "가입월",
-    "age": "나이",
-    "career_year": "경력 연수",
-    "extra": "학교 등급",
-    "final_edu_level": "학력",
-    "gender": "성별",
-    "career_type": "신입/경력",
 }
-# 동의 이후 활동 (타깃의 결과)
-AFTER_TARGET = {
-    "login_counts",
-    "days_since_last_login",
-    "user_cnt",
-    "total_apply_cnt",
-    "apply_try_cnt",
-    "apply_cnt",
-    "company_cnt",
-    "acc_apply_counts",
-    "test_cnt",
-    "complete_cnt",
-}
-# 가상데이터에 넣은 동의의 동인
-PLANTED = {"acca_t_score", "pref_welfare_cnt", "pref_salary_default_yn", "marketing_consent_yn", "join_month"}
 
 
-def name(f):
-    return NAMES.get(f, f)
+def bare(ax, *sides):
+    for s in sides:
+        ax.spines[s].set_visible(False)
+    ax.tick_params(length=0)
 
 
 setup()
-users = pd.read_csv(DATA / "users.csv")
 
 funnel = pd.read_csv(RES / "journey_funnel.csv")
-names = ["가입만", "검사만", "프로필만", "검사 + 프로필", "그중 추천 동의 (핵심 유저)"]
-vals = funnel["users"].values.astype(float)
-total = vals[:4].sum()
-fig, ax = plt.subplots(figsize=(8, 3.8))
-colors = [GRAY, GRAY, GRAY, BLUE, ORANGE]
-ax.barh(names[::-1], vals[::-1], color=colors[::-1], height=0.62)
-for i, v in enumerate(vals[::-1]):
-    ax.text(v + 3000, i, f"{v / 1000:,.1f}k  ({v / total:.1%})", va="center", fontsize=9, color=DARK)
-ax.set_xlim(0, total * 0.95)
-ax.set_xlabel("유저 수")
-ax.set_title("가입자 45만 명의 상태 (as-of snapshot)")
-ax.grid(axis="x")
+n = funnel["users"].to_numpy()
+total = n[:4].sum()
+# 다섯 상태가 서로 겹치지 않게 "검사 + 프로필"에서 동의한 유저를 뺌
+rows = [
+    ("가입만", n[0], GRAY),
+    ("검사만", n[1], RED),
+    ("프로필만", n[2], GRAY),
+    ("검사 + 프로필, 동의 전", n[3] - n[4], GRAY),
+    ("추천 동의까지 (핵심 유저)", n[4], DARK),
+]
+fig, ax = plt.subplots(figsize=(W, 2.9))
+for i, (_, v, c) in enumerate(rows):
+    ax.barh(i, v, color=c, height=0.62)
+    strong = c != GRAY
+    at = dict(xycoords="data", textcoords="offset points", va="center")
+    ax.annotate(f"{v / total:.1%}", (v, i), xytext=(6, 0), color=c if strong else DARK, fontweight="semibold", **at)
+    ax.annotate(f"{v:,}명", (v, i), xytext=(46, 0), fontsize=10, color=MUTED, **at)
+ax.set_yticks(range(len(rows)), [r[0] for r in rows], color=DARK, fontsize=10.5)
+ax.set_ylim(len(rows) - 0.5, -0.5)
+ax.set_xlim(0, total * 1.03)
+ax.set_xticks([])
+bare(ax, "bottom")
 save(fig, "fig1_journey_funnel")
 
 by_consent = pd.read_csv(RES / "journey_preference_by_consent.csv").set_index("matching_use_yn")
-fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
-ax = axes[0]
-h = users["pref_welfare_cnt"].value_counts().sort_index()
-ax.bar(h.index, h.values / h.sum(), color=BLUE, width=0.72)
-ax.axvline(4.5, color=ORANGE, ls="--", lw=1)
-ax.text(4.7, ax.get_ylim()[1] * 0.9, f"5개 미만: {(users['pref_welfare_cnt'] < 5).mean():.0%}", color=ORANGE)
-ax.set_xlabel("선택한 복지 선호 항목 수")
-ax.set_ylabel("유저 비율")
-ax.set_title("선택한 복지 선호 항목 수 분포")
-ax = axes[1]
-x = np.arange(2)
-w = 0.35
-ax.bar(x - w / 2, by_consent["salary_default"], w, label="연봉 기본값 그대로", color=GRAY)
-ax.bar(x + w / 2, by_consent["pref_complete"], w, label="선호 정보 완성", color=BLUE)
-ax.set_xticks(x, ["비동의", "동의"])
-ax.set_ylim(0, 1)
-ax.set_ylabel("비율")
-ax.legend()
-ax.set_title("동의 여부별 선호 정보")
-for a in axes:
-    a.grid(axis="y")
-fig.tight_layout()
+whole = pd.read_csv(RES / "journey_preference_fields.csv").set_index("metric")["share"]
+rows = [
+    ("연봉을 기본값으로 둠", "salary_default", "salary left at default"),
+    ("복지 선호 5개 미만", "welfare_lt5", "welfare: fewer than 5 items"),
+    ("선호 정보 완성", "pref_complete", "preference complete (salary set & welfare >= 5)"),
+]
+fig, ax = plt.subplots(figsize=(W, 2.7))
+for i, (_, col, _) in enumerate(rows):
+    a, b = by_consent.loc[0, col], by_consent.loc[1, col]
+    ax.plot([a, b], [i, i], color=LIGHT, lw=5, zorder=1, solid_capstyle="round")
+    for v, other, c, who in ((a, b, GRAY, "비동의"), (b, a, DARK, "동의")):
+        ax.scatter(v, i, s=95, color=c, zorder=3)
+        side = 1 if v > other else -1
+        ax.text(
+            v + side * 0.022,
+            i,
+            f"{who} {v:.0%}",
+            ha="left" if side > 0 else "right",
+            va="center",
+            color=DARK if who == "동의" else MUTED,
+            fontweight="semibold",
+        )
+ax.set_yticks(range(len(rows)), [f"{lab}\n전체 {whole[key]:.0%}" for lab, _, key in rows], linespacing=1.35)
+ax.set_ylim(len(rows) - 0.5, -0.5)
+ax.set_xlim(-0.13, 1.04)
+ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0%", "25%", "50%", "75%", "100%"])
+bare(ax, "left")
+ax.spines["bottom"].set_bounds(0, 1)
 save(fig, "fig2_preference_fields")
 
 logins = np.load(DATA / "logins.npz")["logins"]
 days = pd.date_range(SERVICE_START, SNAPSHOT, freq="D")
 weekly = pd.Series(logins.sum(0), index=days).resample("W").sum()[:-1]
-pos = users["matching_use_yn"].values == 1
-weekly_pos = pd.Series(logins[pos].sum(0), index=days).resample("W").sum()[:-1]
-fig, ax = plt.subplots(figsize=(11, 3.8))
-ax.plot(weekly.index, weekly.values, color=BLUE, lw=1.6, label="검사+프로필 유저 전체")
-ax.plot(weekly_pos.index, weekly_pos.values, color=ORANGE, lw=1.3, label="동의한 유저")
+fig, ax = plt.subplots(figsize=(W, 3.2))
 for a, b in SEASONS:
-    ax.axvspan(a, b, color=ORANGE, alpha=0.12, lw=0)
-ax.text(SEASONS[1][0], ax.get_ylim()[1] * 0.95, "공채 시즌", color=ORANGE, fontsize=9, va="top")
-ax.set_ylabel("주간 로그인 수")
-ax.set_title("주간 로그인 수 (음영은 공채 시즌)")
-ax.legend(loc="upper left")
+    # 주 단위 합계는 일요일에 찍히므로 마지막 주를 덮게 며칠 늘림
+    ax.axvspan(a, b + pd.Timedelta(days=5), color=RED, alpha=0.1, lw=0)
+    season = weekly[(weekly.index >= a) & (weekly.index <= b + pd.Timedelta(days=6))]
+    ratio = season.max() / weekly[weekly.index < a][-4:].mean()
+    ax.text(
+        a + (b - a) / 2,
+        season.max() + 2500,
+        f"{ratio:.1f}배",
+        color=RED,
+        ha="center",
+        va="bottom",
+        fontweight="semibold",
+    )
+ax.plot(weekly.index, weekly.values, color=BLUE, lw=2)
+ax.set_xlim(weekly.index[0], weekly.index[-1])
+ax.set_ylim(0, 110_000)
+ax.set_yticks(range(0, 90_001, 30_000), ["0", "3만", "6만", "9만"])
+ax.text(SEASONS[1][1] + pd.Timedelta(days=12), 103_000, "공채 시즌", color=RED, va="center")
+ticks = pd.to_datetime(["2021-07-01", "2022-01-01", "2022-07-01", "2023-01-01"])
+ax.set_xticks(ticks, [f"{t.year}년 {t.month}월" for t in ticks])
 ax.grid(axis="y")
-fig.tight_layout()
+bare(ax, "left")
+head(ax, unit="주간 로그인 수 (회)")
 save(fig, "fig3_weekly_logins")
-
-comp = pd.read_csv(RES / "model_comparison.csv")
-oracle = pd.read_csv(RES / "oof_auc_vs_oracle.csv").set_index("model")["AUC"]["oracle (true propensity)"]
-models = ["Logistic Regression", "Random Forest", "XGBoost", "LightGBM"]
-piv = comp.pivot(index="model", columns="variant", values="AUC").loc[models]
-fig, ax = plt.subplots(figsize=(8.5, 3.7))
-yy = np.arange(len(models))[::-1]
-for i, m in enumerate(models):
-    ax.plot(
-        [piv.loc[m, "v2_pref"], piv.loc[m, "v1_pref"]],
-        [yy[i]] * 2,
-        color=LIGHT,
-        lw=3.5,
-        zorder=1,
-        solid_capstyle="round",
-    )
-    ax.text(
-        piv.loc[m, "v2_pref"] - 0.008,
-        yy[i],
-        f"{piv.loc[m, 'v2_pref']:.3f}",
-        ha="right",
-        va="center",
-        fontsize=9,
-        color=DARK,
-    )
-    ax.text(
-        piv.loc[m, "v1_pref"] + 0.008,
-        yy[i],
-        f"{piv.loc[m, 'v1_pref']:.3f}",
-        ha="left",
-        va="center",
-        fontsize=9,
-        color=DARK,
-    )
-ax.scatter(piv["v1_asis"], yy, s=75, color=GRAY, zorder=3, label="v1 snapshot")
-ax.scatter(
-    piv["v1_pref"],
-    yy,
-    s=75,
-    facecolor="white",
-    edgecolor=MUTED,
-    linewidth=1.8,
-    zorder=4,
-    label="v1 snapshot + 선호 정보",
-)
-ax.scatter(piv["v2_pref"], yy, s=75, color=BLUE, zorder=3, label="v2 cutoff + 선호 정보")
-ax.axvline(oracle, color=ORANGE, ls="--", lw=1.2, zorder=2)
-ax.text(
-    oracle + 0.004,
-    yy.max() + 0.62,
-    f"ground truth 확률의 oracle AUC {oracle:.3f}",
-    color=ORANGE,
-    fontsize=9,
-    va="center",
-)
-ax.set_yticks(yy, models)
-ax.set_ylim(-0.7, len(models) - 0.1)
-ax.set_xlim(0.6, 1.0)
-ax.set_xlabel("10-fold CV AUC")
-ax.tick_params(axis="y", length=0)
-ax.spines["left"].set_visible(False)
-ax.grid(axis="x")
-ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncols=3)
-ax.set_title("feature 구성별 AUC (10-fold CV) vs oracle")
-save(fig, "fig4_auc_by_variant")
 
 imp1 = pd.read_csv(RES / "importance_v1_asis.csv", index_col=0)["importance"]
 imp2 = pd.read_csv(RES / "importance_v2_pref.csv", index_col=0)["importance"]
-TOP_N = 8
-feats = list(dict.fromkeys(list(imp1.index[:TOP_N]) + list(imp2.index[:TOP_N])))
-rank1 = {f: i + 1 for i, f in enumerate(imp1.index)}
-rank2 = {f: i + 1 for i, f in enumerate(imp2.index)}
-SHOWN = 13  # 13위까지 실제 순위, 그 밖은 "14위 밖" 행, feature에 없으면 "없음" 행
-
-
-def positions(rank):
-    """feature별 y 위치. 실제 순위, 그다음 순위 밖 / 없음 행"""
-    pos, over, absent = {}, [], []
-    for f in feats:
+TOP = 4  # 각 버전 상위 4개. 두 묶음이 겹치지 않음
+groups = [(list(imp1.index[:TOP]), RED), (list(imp2.index[:TOP]), BLUE)]
+feats = [(f, c) for fs, c in groups for f in fs]
+ypos = [i + (0.7 if i >= TOP else 0) for i in range(len(feats))]
+fig, axes = plt.subplots(1, 2, figsize=(W, 4.1), sharey=True)
+for ax, imp, title in ((axes[0], imp1, "v1 snapshot"), (axes[1], imp2, "v2 cutoff")):
+    rank = {f: i + 1 for i, f in enumerate(imp.index)}
+    for y, (f, c) in zip(ypos, feats, strict=True):
         if f not in rank:
-            absent.append(f)
-        elif rank[f] > SHOWN:
-            over.append(f)
-        else:
-            pos[f] = rank[f]
-    for i, f in enumerate(sorted(over, key=rank.get)):
-        pos[f] = SHOWN + 1 + i
-    for i, f in enumerate(absent):
-        pos[f] = SHOWN + 1 + len(over) + i
-    return pos, len(over), len(absent)
-
-
-pos1, over1, abs1 = positions(rank1)
-pos2, over2, abs2 = positions(rank2)
-n_over = max(over1, over2, 1)
-n_abs = max(abs1, abs2)
-# 없음 행은 더 넓은 쪽 순위 밖 구역 뒤로
-for pos, n_o in ((pos1, over1), (pos2, over2)):
-    for f, r in pos.items():
-        if r > SHOWN + n_o:
-            pos[f] = r + (n_over - n_o)
-ylabels = (
-    [str(i) for i in range(1, SHOWN + 1)]
-    + ["14위 밖"]
-    + [""] * (n_over - 1)
-    + (["없음"] + [""] * (n_abs - 1) if n_abs else [])
-)
-NROWS = len(ylabels)
-fig, ax = plt.subplots(figsize=(10, 6.6))
-for f in feats:
-    c = ORANGE if f in AFTER_TARGET else BLUE if f in PLANTED else GRAY
-    r1, r2 = pos1[f], pos2[f]
-    ax.plot([0, 1], [r1, r2], color=c, lw=2.2, alpha=0.9, zorder=2)
-    ax.plot([0, 1], [r1, r2], "o", color=c, ms=7, zorder=3)
-    left = f"{name(f)}  {imp1[f]:.2f}" if f in rank1 else f"{name(f)}  (feature에 없음)"
-    ax.text(-0.04, r1, left, ha="right", va="center", fontsize=9.5, color=DARK)
-    ax.text(1.04, r2, f"{imp2[f]:.2f}  {name(f)}", ha="left", va="center", fontsize=9.5, color=DARK)
-ax.axhspan(SHOWN + 0.5, NROWS + 0.5, color=LIGHT, alpha=0.35, lw=0)
-ax.set_xlim(-0.75, 1.75)
-ax.set_ylim(NROWS + 0.6, 0.3)
-ax.set_yticks(range(1, NROWS + 1), ylabels)
-ax.set_ylabel("중요도 순위 (LightGBM gain)")
-ax.set_xticks([0, 1], ["v1 snapshot (당시 구조)", "v2 cutoff (+ 선호 정보)"])
-ax.tick_params(axis="x", labelsize=10.5, length=0)
-ax.tick_params(axis="y", length=0)
-for s in ("left", "bottom"):
-    ax.spines[s].set_visible(False)
-ax.grid(axis="y")
-handles = [
-    Line2D([], [], color=ORANGE, lw=2.2, label="라벨 확정 이후의 행동"),
-    Line2D([], [], color=BLUE, lw=2.2, label="가상데이터에 넣은 전환 신호"),
-    Line2D([], [], color=GRAY, lw=2.2, label="그 외"),
-]
-ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.06), ncols=3)
-ax.set_title("feature importance 순위, v1 vs v2")
+            ax.text(0.008, y, "feature에 없음", va="center", fontsize=10, color=MUTED)
+            continue
+        top = rank[f] <= TOP
+        ax.barh(y, imp[f], color=c, height=0.66)
+        ax.text(
+            imp[f] + 0.012,
+            y,
+            f"{imp[f]:.2f}  {rank[f]}위",
+            va="center",
+            color=c if top else MUTED,
+            fontweight="semibold" if top else "normal",
+        )
+    ax.set_xlim(0, 0.66)
+    ax.set_xticks([])
+    bare(ax, "bottom")
+    head(ax, title)
+axes[1].text(0.3, 1.5, "동의 뒤에도 쌓이는\n행동 기록", color=RED, va="center", linespacing=1.4)
+axes[0].text(0.3, 6.2, "가상데이터에 넣은\n전환 신호", color=BLUE, va="center", linespacing=1.4)
+axes[0].set_yticks(ypos, [NAMES[f] for f, _ in feats], color=DARK, fontsize=10.5)
+axes[0].set_ylim(ypos[-1] + 0.5, -0.5)
 save(fig, "fig5_importance_v1_vs_v2")
 
-out = pd.read_csv(RES / "nudge_list_comparison.csv")
-extra = pd.read_csv(RES / "nudge_list_overlap.csv").set_index("metric")["value"]
-overlap = extra["overlap between v1 and v2 top-10% lists"]
-rand_p = extra["random 10% list: mean true consent propensity"]
-metrics = ["logged in <= 30d (snapshot)", "preference complete", "salary left at default", "season joiner"]
-fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
-x = np.arange(len(metrics))
-w = 0.26
-for i, (lab, col) in enumerate([("v1 리스트", GRAY), ("v2 리스트", BLUE), ("비동의 전체", LIGHT)]):
-    axes[0].bar(x + (i - 1) * w, out.iloc[i][metrics].values.astype(float), w, label=lab, color=col)
-axes[0].set_xticks(x, ["최근 30일\n로그인", "선호 정보\n완성", "연봉\n기본값", "시즌\n가입자"], fontsize=9)
-axes[0].set_ylim(0, 1)
-axes[0].legend()
-axes[0].set_title("리스트에 누가 있나")
-axes[0].grid(axis="y")
-vals = [rand_p, out.iloc[0]["mean true consent propensity"], out.iloc[1]["mean true consent propensity"]]
-axes[1].bar(["무작위 10%", "v1 리스트", "v2 리스트"], vals, color=[LIGHT, GRAY, BLUE], width=0.6)
-for i, v in enumerate(vals):
-    axes[1].text(i, v + 0.01, f"{v:.3f}", ha="center", fontsize=9, color=DARK)
-axes[1].set_ylim(0, 1)
-axes[1].set_ylabel("ground truth 동의 확률의 평균")
-axes[1].set_title("ground truth 확률로 평가하면")
-axes[1].grid(axis="y")
-fig.suptitle(
-    f"넛지 리스트: 비동의 유저 상위 10%, 두 리스트 겹침 {overlap:.0%}",
-    x=0.02,
-    ha="left",
-    fontsize=12,
-    fontweight="semibold",
-    color=DARK,
-)
-fig.tight_layout()
+out = pd.read_csv(RES / "nudge_list_comparison.csv").set_axis(["v1", "v2", "all"])
+rows = [
+    ("최근 30일 안에 로그인", "logged in <= 30d (snapshot)"),
+    ("선호 정보 완성", "preference complete"),
+    ("연봉을 기본값으로 둠", "salary left at default"),
+]
+LISTS = [("v1", "v1 리스트", RED), ("v2", "v2 리스트", BLUE), ("all", "비동의 전체", GRAY)]
+fig, ax = plt.subplots(figsize=(W, 3.7))
+for i, (_, col) in enumerate(rows):
+    for j, (key, lab, c) in enumerate(LISTS):
+        y, v = i * 4 + j, out.loc[key, col]
+        ax.barh(y, v, color=c, height=0.82)
+        text = f"{v:.0%}  {lab}" if i == 0 else f"{v:.0%}"
+        ax.text(v + 0.012, y, text, va="center", color=MUTED if key == "all" else c, fontweight="semibold")
+ax.set_yticks([i * 4 + 1 for i in range(len(rows))], [r[0] for r in rows], color=DARK, fontsize=10.5)
+ax.set_ylim(len(rows) * 4 - 1.4, -0.6)
+ax.set_xlim(0, 1.2)
+ax.set_xticks([])
+bare(ax, "bottom")
 save(fig, "fig6_nudge_lists")
 print("font:", plt.rcParams["font.family"])
