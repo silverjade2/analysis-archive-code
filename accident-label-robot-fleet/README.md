@@ -24,7 +24,7 @@ for s in scripts/0*.py; do .venv/bin/python "$s"; done
 | 05 | 상담 에러코드 일치율, 유형별 상담 연결률과 A / C | `consult_match.csv`, `consult_link.csv`, `consult_a_over_c.csv` |
 | 06 | 알림 사건 비율을 달력일, 가동일, 가동 시간으로 | `exposure_monthly.csv`, `exposure_change.csv` |
 | 07 | ground truth 평가 | `eval_*.csv` |
-| 08 | 그림 6장 | `outputs/figures/site/fig1~6` |
+| 08 | 그림 8장 | `outputs/figures/site/fig1~8` |
 
 `truth_*` 열은 07만 읽음. 02~06은 시각, 코드, 세션만 봄.
 
