@@ -22,7 +22,7 @@ for s in scripts/[0-9]*.py; do .venv/bin/python "$s"; done
 | 03 | 같은 자리 반복 (같은 기기 0.5 m 안 3번 이상) 과 반복 자리의 세 가지 형태, 자리 크기 (알림 수 상위 10% 자리의 형태) | `location_summary.csv`, `location_types.csv`, `location_size.csv`, `location_examples.csv` |
 | 04 | 알림 유형 분류: 직전 60분 가동 알림이 A 인지, 마지막 감지 기준 변경 전 알림으로 학습해 그 뒤 알림에서 시각대 + 요일 기준과 모델 비교 | `alert_type_data.csv`, `alert_type_model.csv`, `alert_type_by_hour.csv` |
 | 05 | ground truth 평가 | `eval_*.csv` |
-| 06 | 그림 3장 | `outputs/figures/site/fig1~3` |
+| 06 | 그림 5장 (설정 변경, 같은 자리 반복, 모델 비교, 정상 복귀 구간, 시각별 A 비율) | `outputs/figures/site/fig1~5` |
 | 07 | seed 1 ~ 5 로 01 ~ 05 를 임시 폴더에서 다시 돌려 주요 결과 비교 (data/ 는 건드리지 않음) | `seed_check.csv` |
 
 `truth_*` 열과 `spots_truth.csv` 는 05만 읽음.
