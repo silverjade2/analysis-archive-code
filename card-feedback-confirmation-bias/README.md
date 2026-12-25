@@ -38,7 +38,7 @@ for s in scripts/0*.py; do .venv/bin/python "$s"; done
 | 04 | 사람 안 permutation test, Fisher exact, sign test | `tests.csv`, `perm_null.csv` |
 | 05 | 검정 방법별 기각률 simulation | `test_power.csv` |
 | 06 | empirical Bayes 문장 순위를 사전분포 세 방식으로 | `rank_prior.csv`, `rank_groups.csv`, `rank_worst.csv`, `rank_mix.csv` |
-| 07 | 그림 4장 | `outputs/figures/site/fig1~4` |
+| 07 | 그림 5장. fig5의 사람별 점만 `data/feedback_axis.csv`에서 바로 읽음 | `outputs/figures/site/fig1~5` |
 
 주 가설은 결과 전에 하나로 정했다: 03의 반전 계수 = 0, 양측 5%. "차이 있음"은 사람 단위 두 방법(03 LR, 04 permutation)이 모두 5% 아래일 때.
 
