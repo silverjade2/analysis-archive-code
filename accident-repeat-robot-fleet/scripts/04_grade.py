@@ -4,6 +4,7 @@
 - 단순 규칙 = 과거 사고율 (가동 1,000일당 사건). 모델 = 과거 사고율 + 설치 환경 정보의 Poisson GLM.
   등급은 6월 말에 만들어 7, 8월에 쓰므로, 모델은 두 달 앞 (4월까지 이력, 5, 6월 사고율) 으로 학습해 6월 말 기기에 적용.
   상위 10% 기기의 7, 8월 사고율로 비교
+- 사후 확인: 7, 8월 사건이 가장 많은 한 대를 빼고 다시 비교
 """
 
 import numpy as np
@@ -72,6 +73,45 @@ def design(g, cols):
 
 def fit(g, x):
     return PoissonRegressor(alpha=1e-4, max_iter=1000).fit(x, g["e_ev"] / g["e_days"], sample_weight=g["e_days"])
+
+
+def without_top_device(g, rule, model, names, only_rule, only_model):
+    """7, 8월 사건이 가장 많은 한 대를 뺀 비교
+
+    상위 10%는 다음 순위로 다시 채움. only_* 는 한쪽에만 든 명단에서 그 기기만 빼고 채우지 않음
+    """
+    ev, dd = g["e_ev"].to_numpy(), g["e_days"].to_numpy()
+    w = int(ev.argmax())
+    keep = np.arange(len(g)) != w
+    e, d, s = ev[keep], dd[keep], [rule[keep], model[keep]]
+    n = len(e)
+    mean = per_1000(e.sum(), d.sum())
+    rng = np.random.default_rng(SEED)
+    boot = np.zeros((N_BOOT, 2))
+    for b in range(N_BOOT):
+        i = rng.integers(0, n, n)
+        boot[b] = [top_rate(x[i], e[i], d[i]) for x in s]
+    rows = []
+    for j, only in enumerate([only_rule, only_model]):
+        only = only[only != w]
+        rate = top_rate(s[j], e, d)
+        diff = boot[:, j] - boot[:, 0]
+        rows.append(
+            {
+                "score": names[j],
+                "top_n": int(round(n * TOP)),
+                "top_rate": rate,
+                "x_mean": rate / mean,
+                "diff_lo": np.quantile(diff, 0.025),
+                "diff_hi": np.quantile(diff, 0.975),
+                "only_devices": len(only),
+                "only_events": int(ev[only].sum()),
+                "only_rate": per_1000(ev[only].sum(), dd[only].sum()),
+                "removed": g.index[w],
+                "removed_events": int(ev[w]),
+            }
+        )
+    return pd.DataFrame(rows).round(3)
 
 
 def main():
@@ -156,6 +196,9 @@ def main():
     mix["no_history_in_model_top"] = int((~has[top_model]).sum())
     mix.to_csv(RES / "grade_mix.csv", index=False)
 
+    without = without_top_device(g, scores[names[0]], scores[names[1]], names[:2], out, new)
+    without.to_csv(RES / "grade_without_top_device.csv", index=False)
+
     # 설치 환경의 몫: 학습한 모델 (5, 6월) 과, 7, 8월 결과로 다시 맞춘 모델 (사후 확인) 의 표준편차 1 당 배수
     m_tr, cols = models[names[1]]
     xa = design(g, cols)
@@ -185,6 +228,7 @@ def main():
     print(pre.round(3).to_string(index=False))
     print(comp.to_string(index=False))
     print(mix.to_string(index=False))
+    print(without.to_string(index=False))
     print(coef.to_string(index=False))
     print(lv.to_string())
 
