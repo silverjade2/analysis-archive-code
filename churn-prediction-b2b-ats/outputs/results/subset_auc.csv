@@ -1,0 +1,4 @@
+subset,n,n_churn,churn_rate,auc_all,auc_no_external,auc_no_remaining,auc_remaining_only,auc_oracle
+all,688,139,0.202,0.8515,0.8011,0.7973,0.7998,0.8712
+remaining <= 9,421,139,0.3302,0.729,0.6279,0.7185,0.6103,0.7493
+0 < remaining <= 9,385,105,0.2727,0.6464,0.5148,0.6332,0.4881,0.7419
